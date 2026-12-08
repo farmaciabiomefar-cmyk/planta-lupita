@@ -153,7 +153,7 @@ class InicioPage extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         mainAxisSpacing: 8,
         crossAxisSpacing: 8,
-        childAspectRatio: 1.3,
+        childAspectRatio: 1.1,
         children: [
           for (final m in modulos)
             Card(
@@ -163,17 +163,24 @@ class InicioPage extends StatelessWidget {
                     Navigator.of(context)
                         .push(MaterialPageRoute(builder: (_) => m.pagina())),
                 child: Padding(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(8),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Icon(
                         m.icono,
-                        size: 36,
+                        size: 32,
                         color: Theme.of(context).colorScheme.primary,
                       ),
-                      const SizedBox(height: 8),
-                      Text(m.titulo, textAlign: TextAlign.center),
+                      const SizedBox(height: 6),
+                      Flexible(
+                        child: Text(
+                          m.titulo,
+                          textAlign: TextAlign.center,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     ],
                   ),
                 ),
