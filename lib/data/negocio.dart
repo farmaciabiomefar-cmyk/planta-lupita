@@ -283,7 +283,16 @@ class Negocio {
   }
 
   void guardarAjustes(String por, Ajustes nuevos) {
-    _anotar(por, 'Ajustes', ajustes.nombrePlanta, nuevos.nombrePlanta);
+    String resumen(Ajustes a) {
+      final activos = camposEtiqueta.entries
+          .where((e) => a.campo(e.key))
+          .map((e) => e.value)
+          .join(', ');
+      return 'planta: ${a.nombrePlanta}; impresora: '
+          '${a.impresoraModelo.isEmpty ? '—' : a.impresoraModelo}; etiqueta: $activos';
+    }
+
+    _anotar(por, 'Ajustes', resumen(ajustes), resumen(nuevos));
     ajustes = nuevos;
   }
 
@@ -350,8 +359,9 @@ class Negocio {
       pedidosDe(fecha).fold(0, (s, p) => s + p.pollos);
 
   /// Positivo = sobrantes; negativo = faltantes.
+  /// Los refrigerados salen del camión, así que se descuentan del stock.
   int diferenciaDelDia(String fecha) => diferenciaReparto(
-    stock: stockDelDia(fecha),
+    stock: stockDelDia(fecha) - sobrantesRegistrados(fecha, destinoFrio),
     asignados: asignadosDelDia(fecha),
   );
 
@@ -407,6 +417,9 @@ class Negocio {
     required double librasMenudencia,
     String? repartidorId,
   }) {
+    if (p.entregado) {
+      throw StateError('No se cambia el reparto de un pedido entregado');
+    }
     final c = cliente(p.clienteId);
     final antes =
         '${p.pollos} pollos, ${p.librasPollo} lb, menudencia ${p.librasMenudencia} lb, '
@@ -430,6 +443,11 @@ class Negocio {
 
   /// El repartidor corrige el peso en la entrega: se guarda el peso original.
   void corregirPeso(String por, Pedido p, double nuevasLibras) {
+    if (p.entregado || pagadoDe(p) > 0) {
+      throw StateError(
+        'No se corrige el peso de un pedido entregado o con pagos',
+      );
+    }
     p.librasOriginales ??= p.librasPollo;
     _anotar(
       por,
@@ -495,12 +513,15 @@ class Negocio {
     );
   }
 
-  /// Pedidos con saldo pendiente de un cliente, del más antiguo al más nuevo.
+  /// Deudas de un cliente: pedidos ya entregados con saldo, del más antiguo al más nuevo.
   List<Pedido> pendientesDe(String clienteId, {String? excepto}) =>
       pedidos
           .where(
             (p) =>
-                p.clienteId == clienteId && p.id != excepto && saldoDe(p) > 0,
+                p.clienteId == clienteId &&
+                p.id != excepto &&
+                p.entregado &&
+                saldoDe(p) > 0,
           )
           .toList()
         ..sort((a, b) {
@@ -594,7 +615,7 @@ class Negocio {
   ({int disponibles, int publicados, int sinDestino, int refrigerados})
   sobrantesDe(String fecha) {
     final frio = sobrantesRegistrados(fecha, destinoFrio);
-    final dif = diferenciaDelDia(fecha) - frio;
+    final dif = diferenciaDelDia(fecha);
     final disponibles = dif < 0 ? 0 : dif;
     final venta = sobrantesRegistrados(fecha, destinoVenta);
     final publicados = venta < disponibles ? venta : disponibles;

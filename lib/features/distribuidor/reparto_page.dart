@@ -49,6 +49,10 @@ class _RepartoPageState extends State<RepartoPage> {
   }
 
   void _guardar(Pedido p) {
+    if (p.entregado) {
+      aviso(context, 'El pedido ya fue entregado: no se puede cambiar');
+      return;
+    }
     final q = leerEntero(_pollos.text);
     final libras = leerNumero(_libras.text) ?? 0;
     final men = leerNumero(_menudencia.text) ?? 0;
@@ -118,6 +122,7 @@ class _RepartoPageState extends State<RepartoPage> {
           ),
           const SizedBox(height: 8),
           CampoNumero(
+            enabled: !p.entregado,
             controller: _pollos,
             etiqueta: 'Pollos',
             decimal: false,
@@ -125,6 +130,7 @@ class _RepartoPageState extends State<RepartoPage> {
           ),
           const SizedBox(height: 12),
           CampoNumero(
+            enabled: !p.entregado,
             controller: _libras,
             etiqueta: 'Peso en la balanza',
             sufijo: 'lb',
@@ -132,6 +138,7 @@ class _RepartoPageState extends State<RepartoPage> {
           ),
           const SizedBox(height: 12),
           CampoNumero(
+            enabled: !p.entregado,
             controller: _menudencia,
             etiqueta: 'Menudencia',
             sufijo: 'lb',
@@ -157,7 +164,9 @@ class _RepartoPageState extends State<RepartoPage> {
                   ),
                 ),
             ],
-            onChanged: (v) => setState(() => _repartidorId = v),
+            onChanged: p.entregado
+                ? null
+                : (v) => setState(() => _repartidorId = v),
           ),
           if (repartidores.isEmpty)
             const Padding(
@@ -178,20 +187,22 @@ class _RepartoPageState extends State<RepartoPage> {
           ),
           const SizedBox(height: 8),
           FilledButton.icon(
-            onPressed: () => _guardar(p),
+            onPressed: p.entregado ? null : () => _guardar(p),
             icon: const Icon(Icons.save),
             label: const Text('Guardar'),
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
             onPressed: () {
-              _guardar(p);
+              if (!p.entregado) _guardar(p);
               Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => EtiquetaPage(pedidoId: p.id)),
               );
             },
             icon: const Icon(Icons.print),
-            label: const Text('Guardar y ver etiqueta'),
+            label: Text(
+              p.entregado ? 'Ver etiqueta' : 'Guardar y ver etiqueta',
+            ),
           ),
         ],
       ),

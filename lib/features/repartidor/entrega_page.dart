@@ -228,7 +228,7 @@ class _EntregaPageState extends State<EntregaPage> {
               ),
             ),
           ),
-          if (!p.entregado)
+          if (!p.entregado && n.pagadoDe(p) == 0)
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(

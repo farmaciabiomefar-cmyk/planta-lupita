@@ -42,6 +42,7 @@ class CampoNumero extends StatelessWidget {
     this.sufijo,
     this.onChanged,
     this.autofocus = false,
+    this.enabled = true,
   });
 
   final TextEditingController controller;
@@ -50,12 +51,14 @@ class CampoNumero extends StatelessWidget {
   final String? sufijo;
   final ValueChanged<String>? onChanged;
   final bool autofocus;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
     return TextField(
       controller: controller,
       autofocus: autofocus,
+      enabled: enabled,
       keyboardType: TextInputType.numberWithOptions(decimal: decimal),
       inputFormatters: [
         FilteringTextInputFormatter.allow(

@@ -60,6 +60,7 @@ void main() {
     );
     eq(lunes.valor, 40.5, 'lunes 27 lb x 1.50');
     n.registrarPago(r1.id, lunes, 20, FormaPago.efectivo);
+    n.marcarEntregado(r1.id, lunes);
     eq(n.estadoDe(lunes), EstadoCobro.abono, 'lunes abono');
     eq(n.saldoDe(lunes), 20.5, 'lunes saldo');
     final martes = n.crearPedido(d, clienteId: lupe.id, pollos: 10);
@@ -137,5 +138,17 @@ void main() {
     );
     expect(n.historial.last.antes, contains('teléfono: 0991'));
     expect(n.historial.last.despues, contains('desactivado'));
+
+    // Refrigerados también se descuentan en el reparto del distribuidor.
+    eq(n.diferenciaDelDia(hoy()), 55, 'diferencia descuenta refrigerados');
+
+    // Ajustes: el historial guarda impresora y campos de etiqueta.
+    n.guardarAjustes(
+      d,
+      Ajustes(impresoraModelo: 'Modelo X', etiqueta: {'qr': false}),
+    );
+    expect(n.historial.last.antes, contains('impresora: —'));
+    expect(n.historial.last.despues, contains('impresora: Modelo X'));
+    expect(n.historial.last.despues, isNot(contains('Código QR')));
   });
 }
