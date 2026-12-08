@@ -89,8 +89,8 @@ class _RepartoPageState extends State<RepartoPage> {
     final precio = p.entregado ? p.precioPollo : n.precios.polloPara(zona);
     final precioMen = p.entregado ? p.precioMenudencia : n.precios.menudencia;
     final valor = valorPedido(
-      librasPollo: leerNumero(_libras.text) ?? 0,
-      librasMenudencia: leerNumero(_menudencia.text) ?? 0,
+      librasPollo: redondear(leerNumero(_libras.text) ?? 0),
+      librasMenudencia: redondear(leerNumero(_menudencia.text) ?? 0),
       precioPollo: precio,
       precioMenudencia: precioMen,
     );

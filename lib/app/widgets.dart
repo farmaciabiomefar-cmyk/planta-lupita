@@ -60,11 +60,17 @@ class CampoNumero extends StatelessWidget {
       autofocus: autofocus,
       enabled: enabled,
       keyboardType: TextInputType.numberWithOptions(decimal: decimal),
+      // Solo números bien escritos: enteros, o con hasta 2 decimales.
       inputFormatters: [
-        FilteringTextInputFormatter.allow(
-          RegExp(decimal ? r'[0-9.,]' : r'[0-9]'),
+        TextInputFormatter.withFunction(
+          (antes, ahora) =>
+              RegExp(decimal ? r'^\d*([.,]\d{0,2})?$' : r'^\d*$')
+                  .hasMatch(ahora.text)
+              ? ahora
+              : antes,
         ),
       ],
+
       decoration: InputDecoration(
         labelText: etiqueta,
         suffixText: sufijo,

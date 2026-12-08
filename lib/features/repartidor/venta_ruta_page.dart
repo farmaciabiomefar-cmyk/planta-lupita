@@ -83,7 +83,7 @@ class _VentaRutaPageState extends State<VentaRutaPage> {
     final valor = c == null
         ? 0.0
         : valorPedido(
-            librasPollo: leerNumero(_libras.text) ?? 0,
+            librasPollo: redondear(leerNumero(_libras.text) ?? 0),
             librasMenudencia: 0,
             precioPollo: n.precios.polloPara(c.zona),
             precioMenudencia: n.precios.menudencia,
