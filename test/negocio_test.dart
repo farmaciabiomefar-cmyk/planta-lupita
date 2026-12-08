@@ -1,0 +1,111 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:planta_lupita/core/calculos.dart';
+import 'package:planta_lupita/data/modelos.dart';
+import 'package:planta_lupita/data/negocio.dart';
+
+void eq(Object? a, Object? b, String m) => expect(a, b, reason: m);
+
+void main() {
+  test('Cálculos y reglas de cobro de la Planta Lupita', () {
+    eq(
+      valorPedido(
+        librasPollo: 24,
+        librasMenudencia: 0,
+        precioPollo: 1.55,
+        precioMenudencia: 1.5,
+      ),
+      37.2,
+      '24 lb fuera',
+    );
+    eq(
+      valorPedido(
+        librasPollo: 24,
+        librasMenudencia: 2,
+        precioPollo: 1.50,
+        precioMenudencia: 1.5,
+      ),
+      39.0,
+      'guayzimi + menudencia',
+    );
+    eq(vuelto(40, 26.40), 13.6, 'vuelto');
+    eq(saldoTrasPago(40.50, 20), 20.5, 'abono');
+    eq(saldoTrasPago(10, 20), 0.0, 'saldo no negativo');
+    eq(stockVivo(ingresados: 200, faenados: 86, bajas: 2), 112, 'stock vivo');
+
+    final n = Negocio.inicial();
+    final d = n.usuarios.first.id;
+    final r1 = n.agregarUsuario(
+      d,
+      nombre: 'Rep 1',
+      rol: Rol.repartidor,
+      pin: '1111',
+      zona: Zona.guayzimi,
+    );
+    final lupe = n.agregarCliente(d, nombre: 'Doña Lupe', zona: Zona.guayzimi);
+    final mina = n.agregarCliente(d, nombre: 'Mina Armendi', zona: Zona.fuera);
+    n.registrarMovimiento(d, TipoMovimiento.carga, 86);
+    final lunes = n.crearPedido(
+      d,
+      clienteId: lupe.id,
+      pollos: 10,
+      fecha: '2026-12-07',
+    );
+    n.repartir(
+      d,
+      lunes,
+      pollos: 10,
+      librasPollo: 27,
+      librasMenudencia: 0,
+      repartidorId: r1.id,
+    );
+    eq(lunes.valor, 40.5, 'lunes 27 lb x 1.50');
+    n.registrarPago(r1.id, lunes, 20, FormaPago.efectivo);
+    eq(n.estadoDe(lunes), EstadoCobro.abono, 'lunes abono');
+    eq(n.saldoDe(lunes), 20.5, 'lunes saldo');
+    final martes = n.crearPedido(d, clienteId: lupe.id, pollos: 10);
+    n.repartir(
+      d,
+      martes,
+      pollos: 10,
+      librasPollo: 30,
+      librasMenudencia: 0,
+      repartidorId: r1.id,
+    );
+    eq(
+      n.registrarPago(r1.id, martes, 100, FormaPago.transferencia),
+      45.0,
+      'aplica solo saldo',
+    );
+    eq(n.estadoDe(martes), EstadoCobro.pagado, 'martes pagado');
+    eq(n.deudaDe(lupe.id), 20.5, 'sigue debiendo lunes');
+    final m = n.crearPedido(d, clienteId: mina.id, pollos: 15);
+    n.repartir(
+      d,
+      m,
+      pollos: 15,
+      librasPollo: 24,
+      librasMenudencia: 0,
+      repartidorId: r1.id,
+    );
+    eq(m.precioPollo, 1.55, 'precio fuera');
+    n.corregirPeso(r1.id, m, 25);
+    eq(m.librasOriginales, 24.0, 'peso original guardado');
+    eq(m.valor, 38.75, 'valor recalculado');
+    eq(n.diferenciaDelDia(hoy()), 86 - 25, 'sobrantes');
+    final n2 = Negocio.desdeJson(n.serializar());
+    eq(n2.deudaDe(lupe.id), 20.5, 'persistencia deuda');
+    eq(n2.pedidos.length, 3, 'persistencia pedidos');
+    eq(
+      n.importarClientes(
+        d,
+        'Tienda Juan; 0991; fuera\nDoña Lupe;;\n\nPollos Ana,0987,guayzimi',
+      ),
+      2,
+      'importar clientes',
+    );
+    eq(n.cliente(n.clientes.last.id)!.nombre, 'Pollos Ana', 'importado');
+    final v = n.ventas(desde: '2026-12-01', hasta: '2026-12-31');
+    eq(v.cobrado, 65.0, 'cobrado total');
+    expect(n.historial, isNotEmpty);
+  });
+}

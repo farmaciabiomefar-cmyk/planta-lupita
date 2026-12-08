@@ -1,0 +1,619 @@
+// Reglas de negocio de la Planta Lupita. Dart puro: se prueba sin Flutter.
+
+import 'dart:convert';
+
+import '../core/calculos.dart';
+import 'modelos.dart';
+
+/// Resumen de ventas para un periodo.
+class ResumenVentas {
+  int pedidos = 0;
+  int pollos = 0;
+  double libras = 0;
+  double valor = 0;
+  double cobradoEfectivo = 0;
+  double cobradoTransferencia = 0;
+  double pendiente = 0;
+
+  double get cobrado => redondear(cobradoEfectivo + cobradoTransferencia);
+}
+
+/// Rendimiento del faenamiento para un periodo.
+class Rendimiento {
+  int ingresados = 0;
+  int faenados = 0;
+  int bajas = 0;
+  final Map<String, int> ingresadosPorProveedor = {};
+  final Map<String, int> bajasPorMotivo = {};
+
+  double get porcentajeBajas =>
+      ingresados == 0 ? 0 : redondear(bajas * 100 / ingresados);
+}
+
+class Negocio {
+  Negocio();
+
+  final List<Usuario> usuarios = [];
+  final List<Cliente> clientes = [];
+  final List<Proveedor> proveedores = [];
+  final List<Movimiento> movimientos = [];
+  final List<Pedido> pedidos = [];
+  final List<Pago> pagos = [];
+  final List<Cambio> historial = [];
+  Precios precios = Precios();
+  Ajustes ajustes = Ajustes();
+  int ultimoNumero = 0;
+
+  /// Datos iniciales: un usuario dueño con PIN 1234 para empezar.
+  factory Negocio.inicial() {
+    final n = Negocio();
+    n.usuarios.add(
+      Usuario(id: nuevoId(), nombre: 'Dueño', rol: Rol.dueno, pin: '1234'),
+    );
+    return n;
+  }
+
+  // ---------------------------------------------------------------- búsquedas
+
+  Usuario? usuario(String? id) => _buscar(usuarios, id, (u) => u.id);
+  Cliente? cliente(String? id) => _buscar(clientes, id, (c) => c.id);
+  Proveedor? proveedor(String? id) => _buscar(proveedores, id, (p) => p.id);
+  Pedido? pedido(String? id) => _buscar(pedidos, id, (p) => p.id);
+
+  static T? _buscar<T>(List<T> lista, String? id, String Function(T) clave) {
+    if (id == null) return null;
+    for (final x in lista) {
+      if (clave(x) == id) return x;
+    }
+    return null;
+  }
+
+  String nombreUsuario(String? id) => usuario(id)?.nombre ?? '—';
+  String nombreCliente(String? id) => cliente(id)?.nombre ?? '—';
+
+  List<Usuario> get repartidores =>
+      usuarios.where((u) => u.activo && u.rol == Rol.repartidor).toList();
+
+  Usuario? login(String usuarioId, String pin) {
+    final u = usuario(usuarioId);
+    if (u == null || !u.activo || u.pin != pin) return null;
+    return u;
+  }
+
+  // ---------------------------------------------------------------- historial
+
+  void _anotar(String usuarioId, String que, [Object? antes, Object? despues]) {
+    historial.add(
+      Cambio(
+        id: nuevoId(),
+        usuarioId: usuarioId,
+        que: que,
+        antes: antes?.toString() ?? '',
+        despues: despues?.toString() ?? '',
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------- administración
+
+  Usuario agregarUsuario(
+    String por, {
+    required String nombre,
+    required Rol rol,
+    required String pin,
+    Zona? zona,
+  }) {
+    final u = Usuario(
+      id: nuevoId(),
+      nombre: nombre.trim(),
+      rol: rol,
+      pin: pin,
+      zona: zona,
+    );
+    usuarios.add(u);
+    _anotar(por, 'Usuario creado: ${u.nombre} (${rol.nombre})');
+    return u;
+  }
+
+  void editarUsuario(
+    String por,
+    Usuario u, {
+    required String nombre,
+    required Rol rol,
+    required String pin,
+    Zona? zona,
+    required bool activo,
+  }) {
+    _anotar(
+      por,
+      'Usuario editado: ${u.nombre}',
+      '${u.nombre}, ${u.rol.nombre}, activo ${u.activo}',
+      '$nombre, ${rol.nombre}, activo $activo',
+    );
+    u
+      ..nombre = nombre.trim()
+      ..rol = rol
+      ..pin = pin
+      ..zona = zona
+      ..activo = activo;
+  }
+
+  Cliente agregarCliente(
+    String por, {
+    required String nombre,
+    String telefono = '',
+    Zona zona = Zona.guayzimi,
+    String notas = '',
+  }) {
+    final c = Cliente(
+      id: nuevoId(),
+      nombre: nombre.trim(),
+      telefono: telefono.trim(),
+      zona: zona,
+      notas: notas.trim(),
+    );
+    clientes.add(c);
+    _anotar(por, 'Cliente creado: ${c.nombre}');
+    return c;
+  }
+
+  void editarCliente(
+    String por,
+    Cliente c, {
+    required String nombre,
+    required String telefono,
+    required Zona zona,
+    required String notas,
+    required bool activo,
+  }) {
+    _anotar(
+      por,
+      'Cliente editado: ${c.nombre}',
+      '${c.nombre}, ${c.zona.nombre}',
+      '$nombre, ${zona.nombre}',
+    );
+    c
+      ..nombre = nombre.trim()
+      ..telefono = telefono.trim()
+      ..zona = zona
+      ..notas = notas.trim()
+      ..activo = activo;
+  }
+
+  Proveedor agregarProveedor(
+    String por, {
+    required String nombre,
+    String telefono = '',
+  }) {
+    final p = Proveedor(
+      id: nuevoId(),
+      nombre: nombre.trim(),
+      telefono: telefono.trim(),
+    );
+    proveedores.add(p);
+    _anotar(por, 'Proveedor creado: ${p.nombre}');
+    return p;
+  }
+
+  /// Importa una lista pegada: una línea por registro,
+  /// "nombre; teléfono; zona" (zona: guayzimi o fuera). Devuelve cuántos agregó.
+  int importarClientes(String por, String texto) {
+    var n = 0;
+    for (final linea in texto.split('\n')) {
+      final partes = linea
+          .split(RegExp('[;,\t]'))
+          .map((s) => s.trim())
+          .toList();
+      if (partes.isEmpty || partes[0].isEmpty) continue;
+      final zonaTxt = partes.length > 2 ? partes[2].toLowerCase() : '';
+      final zona = zonaTxt.startsWith('f') ? Zona.fuera : Zona.guayzimi;
+      final existe = clientes.any(
+        (c) => c.nombre.toLowerCase() == partes[0].toLowerCase(),
+      );
+      if (existe) continue;
+      agregarCliente(
+        por,
+        nombre: partes[0],
+        telefono: partes.length > 1 ? partes[1] : '',
+        zona: zona,
+      );
+      n++;
+    }
+    return n;
+  }
+
+  int importarProveedores(String por, String texto) {
+    var n = 0;
+    for (final linea in texto.split('\n')) {
+      final partes = linea
+          .split(RegExp('[;,\t]'))
+          .map((s) => s.trim())
+          .toList();
+      if (partes.isEmpty || partes[0].isEmpty) continue;
+      final existe = proveedores.any(
+        (p) => p.nombre.toLowerCase() == partes[0].toLowerCase(),
+      );
+      if (existe) continue;
+      agregarProveedor(
+        por,
+        nombre: partes[0],
+        telefono: partes.length > 1 ? partes[1] : '',
+      );
+      n++;
+    }
+    return n;
+  }
+
+  void cambiarPrecios(
+    String por, {
+    required double polloGuayzimi,
+    required double polloFuera,
+    required double menudencia,
+  }) {
+    _anotar(
+      por,
+      'Precios por libra',
+      'Guayzimi ${precios.polloGuayzimi}, fuera ${precios.polloFuera}, menudencia ${precios.menudencia}',
+      'Guayzimi $polloGuayzimi, fuera $polloFuera, menudencia $menudencia',
+    );
+    precios = Precios(
+      polloGuayzimi: polloGuayzimi,
+      polloFuera: polloFuera,
+      menudencia: menudencia,
+    );
+  }
+
+  void guardarAjustes(String por, Ajustes nuevos) {
+    _anotar(por, 'Ajustes', ajustes.nombrePlanta, nuevos.nombrePlanta);
+    ajustes = nuevos;
+  }
+
+  // ------------------------------------------------------------- movimientos
+
+  Movimiento registrarMovimiento(
+    String por,
+    TipoMovimiento tipo,
+    int cantidad, {
+    String? fecha,
+    String? proveedorId,
+    String detalle = '',
+  }) {
+    if (cantidad <= 0)
+      throw ArgumentError('La cantidad debe ser mayor que cero');
+    final m = Movimiento(
+      id: nuevoId(),
+      tipo: tipo,
+      fecha: fecha ?? hoy(),
+      cantidad: cantidad,
+      usuarioId: por,
+      proveedorId: proveedorId,
+      detalle: detalle,
+    );
+    movimientos.add(m);
+    _anotar(
+      por,
+      'Registro ${tipo.name}: $cantidad pollos ${detalle.isEmpty ? '' : '($detalle)'}'
+          .trim(),
+    );
+    return m;
+  }
+
+  int totalMovimientos(
+    TipoMovimiento tipo, {
+    String? fecha,
+    String? desde,
+    String? hasta,
+  }) {
+    var t = 0;
+    for (final m in movimientos) {
+      if (m.tipo != tipo) continue;
+      if (fecha != null && m.fecha != fecha) continue;
+      if (desde != null && m.fecha.compareTo(desde) < 0) continue;
+      if (hasta != null && m.fecha.compareTo(hasta) > 0) continue;
+      t += m.cantidad;
+    }
+    return t;
+  }
+
+  /// Pollos vivos que quedan en el camal (todo el historial).
+  int get stockVivoActual => stockVivo(
+    ingresados: totalMovimientos(TipoMovimiento.ingresoVivo),
+    faenados: totalMovimientos(TipoMovimiento.faenamiento),
+    bajas: totalMovimientos(TipoMovimiento.baja),
+  );
+
+  /// Stock del día = pollos cargados al camión ese día.
+  int stockDelDia(String fecha) =>
+      totalMovimientos(TipoMovimiento.carga, fecha: fecha);
+
+  int asignadosDelDia(String fecha) =>
+      pedidosDe(fecha).fold(0, (s, p) => s + p.pollos);
+
+  /// Positivo = sobrantes; negativo = faltantes.
+  int diferenciaDelDia(String fecha) => diferenciaReparto(
+    stock: stockDelDia(fecha),
+    asignados: asignadosDelDia(fecha),
+  );
+
+  // ----------------------------------------------------------------- pedidos
+
+  List<Pedido> pedidosDe(String fecha) =>
+      pedidos.where((p) => p.fecha == fecha).toList()
+        ..sort((a, b) => a.numero.compareTo(b.numero));
+
+  Pedido crearPedido(
+    String por, {
+    required String clienteId,
+    required int pollos,
+    OrigenPedido origen = OrigenPedido.manual,
+    double librasPollo = 0,
+    double librasMenudencia = 0,
+    String? repartidorId,
+    String? fecha,
+    String notas = '',
+  }) {
+    final c = cliente(clienteId);
+    if (c == null) throw ArgumentError('Cliente no encontrado');
+    ultimoNumero++;
+    final p = Pedido(
+      id: nuevoId(),
+      numero: ultimoNumero,
+      fecha: fecha ?? hoy(),
+      clienteId: clienteId,
+      origen: origen,
+      pollos: pollos,
+      librasPollo: librasPollo,
+      librasMenudencia: librasMenudencia,
+      precioPollo: precios.polloPara(c.zona),
+      precioMenudencia: precios.menudencia,
+      repartidorId: repartidorId,
+      notas: notas,
+    );
+    pedidos.add(p);
+    _anotar(
+      por,
+      'Pedido #${p.numero} creado para ${c.nombre}: $pollos pollos (${origen.nombre})',
+    );
+    return p;
+  }
+
+  /// El distribuidor reparte: cantidad, peso de la balanza, menudencia y repartidor.
+  /// El precio se toma de la zona del cliente al momento de repartir.
+  void repartir(
+    String por,
+    Pedido p, {
+    required int pollos,
+    required double librasPollo,
+    required double librasMenudencia,
+    String? repartidorId,
+  }) {
+    final c = cliente(p.clienteId);
+    final antes =
+        '${p.pollos} pollos, ${p.librasPollo} lb, menudencia ${p.librasMenudencia} lb, '
+        'repartidor ${nombreUsuario(p.repartidorId)}';
+    p
+      ..pollos = pollos
+      ..librasPollo = librasPollo
+      ..librasMenudencia = librasMenudencia
+      ..repartidorId = repartidorId;
+    if (c != null && !p.entregado) {
+      p.precioPollo = precios.polloPara(c.zona);
+      p.precioMenudencia = precios.menudencia;
+    }
+    _anotar(
+      por,
+      'Reparto pedido #${p.numero}',
+      antes,
+      '$pollos pollos, $librasPollo lb, menudencia $librasMenudencia lb, repartidor ${nombreUsuario(repartidorId)}',
+    );
+  }
+
+  /// El repartidor corrige el peso en la entrega: se guarda el peso original.
+  void corregirPeso(String por, Pedido p, double nuevasLibras) {
+    p.librasOriginales ??= p.librasPollo;
+    _anotar(
+      por,
+      'Peso corregido pedido #${p.numero}',
+      '${p.librasPollo} lb',
+      '$nuevasLibras lb',
+    );
+    p.librasPollo = nuevasLibras;
+  }
+
+  List<Pago> pagosDe(Pedido p) =>
+      pagos.where((x) => x.pedidoId == p.id).toList();
+
+  double pagadoDe(Pedido p) =>
+      redondear(pagosDe(p).fold(0.0, (s, x) => s + x.monto));
+
+  double saldoDe(Pedido p) {
+    final s = redondear(p.valor - pagadoDe(p));
+    return s < 0 ? 0 : s;
+  }
+
+  EstadoCobro estadoDe(Pedido p) {
+    if (p.valor <= 0) return EstadoCobro.sinValor;
+    if (saldoDe(p) == 0) return EstadoCobro.pagado;
+    if (pagadoDe(p) > 0) return EstadoCobro.abono;
+    return EstadoCobro.pendiente;
+  }
+
+  /// Registra un pago a un pedido. Nunca aplica más que el saldo.
+  /// Devuelve el monto aplicado.
+  double registrarPago(String por, Pedido p, double monto, FormaPago forma) {
+    final saldo = saldoDe(p);
+    final aplicado = redondear(monto > saldo ? saldo : monto);
+    if (aplicado <= 0) return 0;
+    pagos.add(
+      Pago(
+        id: nuevoId(),
+        pedidoId: p.id,
+        monto: aplicado,
+        forma: forma,
+        usuarioId: por,
+        fecha: hoy(),
+      ),
+    );
+    _anotar(
+      por,
+      'Pago ${forma.nombre} pedido #${p.numero} de ${nombreCliente(p.clienteId)}',
+      'saldo $saldo',
+      'saldo ${saldoTrasPago(saldo, aplicado)}',
+    );
+    return aplicado;
+  }
+
+  void marcarEntregado(String por, Pedido p) {
+    if (p.entregado) return;
+    p
+      ..entregado = true
+      ..entregadoPor = por
+      ..entregadoEn = DateTime.now();
+    _anotar(
+      por,
+      'Pedido #${p.numero} entregado a ${nombreCliente(p.clienteId)}',
+    );
+  }
+
+  /// Pedidos con saldo pendiente de un cliente, del más antiguo al más nuevo.
+  List<Pedido> pendientesDe(String clienteId, {String? excepto}) =>
+      pedidos
+          .where(
+            (p) =>
+                p.clienteId == clienteId && p.id != excepto && saldoDe(p) > 0,
+          )
+          .toList()
+        ..sort((a, b) {
+          final f = a.fecha.compareTo(b.fecha);
+          return f != 0 ? f : a.numero.compareTo(b.numero);
+        });
+
+  double deudaDe(String clienteId) =>
+      redondear(pendientesDe(clienteId).fold(0.0, (s, p) => s + saldoDe(p)));
+
+  /// Clientes con deuda, de mayor a menor.
+  List<MapEntry<Cliente, double>> deudores() {
+    final l = <MapEntry<Cliente, double>>[];
+    for (final c in clientes) {
+      final d = deudaDe(c.id);
+      if (d > 0) l.add(MapEntry(c, d));
+    }
+    l.sort((a, b) => b.value.compareTo(a.value));
+    return l;
+  }
+
+  // ---------------------------------------------------------------- reportes
+
+  ResumenVentas ventas({
+    required String desde,
+    required String hasta,
+    String? repartidorId,
+  }) {
+    final r = ResumenVentas();
+    for (final p in pedidos) {
+      if (p.fecha.compareTo(desde) < 0 || p.fecha.compareTo(hasta) > 0)
+        continue;
+      if (repartidorId != null && p.repartidorId != repartidorId) continue;
+      r.pedidos++;
+      r.pollos += p.pollos;
+      r.libras += p.librasPollo;
+      r.valor += p.valor;
+      r.pendiente += saldoDe(p);
+    }
+    for (final x in pagos) {
+      if (x.fecha.compareTo(desde) < 0 || x.fecha.compareTo(hasta) > 0)
+        continue;
+      if (repartidorId != null && x.usuarioId != repartidorId) continue;
+      if (x.forma == FormaPago.efectivo) {
+        r.cobradoEfectivo += x.monto;
+      } else {
+        r.cobradoTransferencia += x.monto;
+      }
+    }
+    r
+      ..libras = redondear(r.libras)
+      ..valor = redondear(r.valor)
+      ..pendiente = redondear(r.pendiente)
+      ..cobradoEfectivo = redondear(r.cobradoEfectivo)
+      ..cobradoTransferencia = redondear(r.cobradoTransferencia);
+    return r;
+  }
+
+  Rendimiento rendimiento({required String desde, required String hasta}) {
+    final r = Rendimiento();
+    for (final m in movimientos) {
+      if (m.fecha.compareTo(desde) < 0 || m.fecha.compareTo(hasta) > 0)
+        continue;
+      switch (m.tipo) {
+        case TipoMovimiento.ingresoVivo:
+          r.ingresados += m.cantidad;
+          final prov = proveedor(m.proveedorId)?.nombre ?? 'Sin proveedor';
+          r.ingresadosPorProveedor[prov] =
+              (r.ingresadosPorProveedor[prov] ?? 0) + m.cantidad;
+        case TipoMovimiento.faenamiento:
+          r.faenados += m.cantidad;
+        case TipoMovimiento.baja:
+          r.bajas += m.cantidad;
+          final motivo = m.detalle.isEmpty ? 'Sin motivo' : m.detalle;
+          r.bajasPorMotivo[motivo] =
+              (r.bajasPorMotivo[motivo] ?? 0) + m.cantidad;
+        case TipoMovimiento.carga:
+        case TipoMovimiento.sobrante:
+          break;
+      }
+    }
+    return r;
+  }
+
+  int sobrantesRegistrados(String fecha, String destino) => movimientos
+      .where(
+        (m) =>
+            m.tipo == TipoMovimiento.sobrante &&
+            m.fecha == fecha &&
+            m.detalle == destino,
+      )
+      .fold(0, (s, m) => s + m.cantidad);
+
+  // ------------------------------------------------------------- persistencia
+
+  Map<String, Object?> toJson() => {
+    'version': 1,
+    'usuarios': usuarios.map((x) => x.toJson()).toList(),
+    'clientes': clientes.map((x) => x.toJson()).toList(),
+    'proveedores': proveedores.map((x) => x.toJson()).toList(),
+    'movimientos': movimientos.map((x) => x.toJson()).toList(),
+    'pedidos': pedidos.map((x) => x.toJson()).toList(),
+    'pagos': pagos.map((x) => x.toJson()).toList(),
+    'historial': historial.map((x) => x.toJson()).toList(),
+    'precios': precios.toJson(),
+    'ajustes': ajustes.toJson(),
+    'ultimoNumero': ultimoNumero,
+  };
+
+  String serializar() => jsonEncode(toJson());
+
+  factory Negocio.desdeJson(String texto) {
+    final j = jsonDecode(texto) as Map<String, dynamic>;
+    List<Map<String, dynamic>> lista(String k) =>
+        ((j[k] as List?) ?? const []).cast<Map<String, dynamic>>();
+    final n = Negocio();
+    n.usuarios.addAll(lista('usuarios').map(Usuario.fromJson));
+    n.clientes.addAll(lista('clientes').map(Cliente.fromJson));
+    n.proveedores.addAll(lista('proveedores').map(Proveedor.fromJson));
+    n.movimientos.addAll(lista('movimientos').map(Movimiento.fromJson));
+    n.pedidos.addAll(lista('pedidos').map(Pedido.fromJson));
+    n.pagos.addAll(lista('pagos').map(Pago.fromJson));
+    n.historial.addAll(lista('historial').map(Cambio.fromJson));
+    if (j['precios'] != null)
+      n.precios = Precios.fromJson(j['precios'] as Map<String, dynamic>);
+    if (j['ajustes'] != null)
+      n.ajustes = Ajustes.fromJson(j['ajustes'] as Map<String, dynamic>);
+    n.ultimoNumero = (j['ultimoNumero'] as num?)?.toInt() ?? 0;
+    if (n.usuarios.isEmpty) {
+      n.usuarios.add(
+        Usuario(id: nuevoId(), nombre: 'Dueño', rol: Rol.dueno, pin: '1234'),
+      );
+    }
+    return n;
+  }
+}

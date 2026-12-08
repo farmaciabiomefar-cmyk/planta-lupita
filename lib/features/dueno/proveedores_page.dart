@@ -1,0 +1,141 @@
+import 'package:flutter/material.dart';
+
+import '../../app/store.dart';
+import '../../app/widgets.dart';
+import '../../data/modelos.dart';
+
+class ProveedoresPage extends StatelessWidget {
+  const ProveedoresPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final n = StoreScope.of(context).negocio;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Proveedores de pollos vivos'),
+        actions: [
+          IconButton(
+            tooltip: 'Importar lista',
+            icon: const Icon(Icons.upload_file),
+            onPressed: () => _importar(context),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _editar(context, null),
+        icon: const Icon(Icons.add),
+        label: const Text('Nuevo proveedor'),
+      ),
+      body: n.proveedores.isEmpty
+          ? const Vacio(
+              'Todavía no hay proveedores. Agrégalos uno por uno o importa una lista.',
+            )
+          : ListView(
+              children: [
+                for (final p in n.proveedores)
+                  ListTile(
+                    leading: const Icon(Icons.agriculture),
+                    title: Text(p.nombre),
+                    subtitle: p.telefono.isEmpty ? null : Text(p.telefono),
+                    onTap: () => _editar(context, p),
+                  ),
+              ],
+            ),
+    );
+  }
+
+  Future<void> _editar(BuildContext context, Proveedor? p) async {
+    final nombre = TextEditingController(text: p?.nombre ?? '');
+    final telefono = TextEditingController(text: p?.telefono ?? '');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(p == null ? 'Nuevo proveedor' : 'Editar proveedor'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: nombre,
+              decoration: const InputDecoration(labelText: 'Nombre'),
+            ),
+            TextField(
+              controller: telefono,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(labelText: 'Teléfono'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Guardar'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    if (nombre.text.trim().isEmpty) {
+      aviso(context, 'Escribe el nombre del proveedor');
+      return;
+    }
+    final store = StoreScope.read(context);
+    store.hacer((n) {
+      if (p == null) {
+        n.agregarProveedor(
+          store.uid,
+          nombre: nombre.text,
+          telefono: telefono.text,
+        );
+      } else {
+        p
+          ..nombre = nombre.text.trim()
+          ..telefono = telefono.text.trim();
+      }
+    });
+  }
+
+  Future<void> _importar(BuildContext context) async {
+    final texto = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Importar proveedores'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Pega la lista. Una línea por proveedor: nombre; teléfono',
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: texto,
+              maxLines: 8,
+              decoration: const InputDecoration(border: OutlineInputBorder()),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Importar'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    final store = StoreScope.read(context);
+    var agregados = 0;
+    store.hacer(
+      (n) => agregados = n.importarProveedores(store.uid, texto.text),
+    );
+    aviso(context, 'Se agregaron $agregados proveedores');
+  }
+}

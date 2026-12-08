@@ -1,0 +1,111 @@
+import 'package:flutter/material.dart';
+
+import '../../app/formato.dart';
+import '../../app/store.dart';
+import '../../app/widgets.dart';
+import '../../data/modelos.dart';
+import 'entrega_page.dart';
+
+/// Lista de entregas. El repartidor ve las suyas; el dueño puede filtrar.
+class EntregasPage extends StatefulWidget {
+  const EntregasPage({super.key});
+
+  @override
+  State<EntregasPage> createState() => _EntregasPageState();
+}
+
+class _EntregasPageState extends State<EntregasPage> {
+  String? _filtro; // repartidor elegido por el dueño; null = todos
+
+  @override
+  Widget build(BuildContext context) {
+    final store = StoreScope.of(context);
+    final n = store.negocio;
+    final f = hoy();
+    final esRepartidor = store.actual?.rol == Rol.repartidor;
+    final repartidorId = esRepartidor ? store.uid : _filtro;
+    bool mio(Pedido p) =>
+        repartidorId == null || p.repartidorId == repartidorId;
+    // Pedidos de hoy y los de días anteriores que no se entregaron.
+    final lista =
+        n.pedidos
+            .where(
+              (p) =>
+                  mio(p) &&
+                  (p.fecha == f || (!p.entregado && p.fecha.compareTo(f) < 0)),
+            )
+            .toList()
+          ..sort((a, b) {
+            if (a.entregado != b.entregado) return a.entregado ? 1 : -1;
+            return a.numero.compareTo(b.numero);
+          });
+    final pendientes = lista.where((p) => !p.entregado).length;
+    return Scaffold(
+      appBar: AppBar(title: Text(esRepartidor ? 'Mis entregas' : 'Entregas')),
+      body: ListView(
+        padding: const EdgeInsets.all(12),
+        children: [
+          if (!esRepartidor)
+            DropdownButtonFormField<String?>(
+              initialValue: _filtro,
+              decoration: const InputDecoration(
+                labelText: 'Repartidor',
+                border: OutlineInputBorder(),
+              ),
+              items: [
+                const DropdownMenuItem<String?>(
+                  value: null,
+                  child: Text('Todos'),
+                ),
+                for (final u in n.repartidores)
+                  DropdownMenuItem<String?>(value: u.id, child: Text(u.nombre)),
+              ],
+              onChanged: (v) => setState(() => _filtro = v),
+            ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              '$pendientes por entregar · ${lista.length - pendientes} entregadas',
+            ),
+          ),
+          if (lista.isEmpty) const Vacio('No hay entregas asignadas'),
+          for (final p in lista)
+            Card(
+              child: ListTile(
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => EntregaPage(pedidoId: p.id),
+                  ),
+                ),
+                leading: Icon(
+                  p.entregado ? Icons.check_circle : Icons.local_shipping,
+                  color: p.entregado ? Colors.green : null,
+                ),
+                title: Text(n.nombreCliente(p.clienteId)),
+                subtitle: Text(
+                  [
+                    '#${p.numero}',
+                    if (p.fecha != f) 'del ${fechaCorta(p.fecha)}',
+                    '${p.pollos} pollos',
+                    if (p.librasPollo > 0) lb(p.librasPollo),
+                    if (!esRepartidor) n.nombreUsuario(p.repartidorId),
+                  ].join(' · '),
+                ),
+                trailing: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(p.valor > 0 ? dinero(p.valor) : 'Sin pesar'),
+                    Text(
+                      n.estadoDe(p).nombre,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

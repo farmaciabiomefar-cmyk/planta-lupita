@@ -1,0 +1,200 @@
+import 'package:flutter/material.dart';
+
+import '../../app/formato.dart';
+import '../../app/store.dart';
+import '../../app/widgets.dart';
+import '../../core/calculos.dart';
+import '../../data/modelos.dart';
+import 'etiqueta_page.dart';
+
+/// El distribuidor pesa la funda del cliente, agrega menudencia y asigna repartidor.
+class RepartoPage extends StatefulWidget {
+  const RepartoPage({super.key, required this.pedidoId});
+
+  final String pedidoId;
+
+  @override
+  State<RepartoPage> createState() => _RepartoPageState();
+}
+
+class _RepartoPageState extends State<RepartoPage> {
+  late final TextEditingController _pollos;
+  late final TextEditingController _libras;
+  late final TextEditingController _menudencia;
+  String? _repartidorId;
+  bool _listo = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_listo) return;
+    final p = StoreScope.of(context).negocio.pedido(widget.pedidoId)!;
+    _pollos = TextEditingController(text: '${p.pollos}');
+    _libras = TextEditingController(
+      text: p.librasPollo > 0 ? '${p.librasPollo}' : '',
+    );
+    _menudencia = TextEditingController(
+      text: p.librasMenudencia > 0 ? '${p.librasMenudencia}' : '',
+    );
+    _repartidorId = p.repartidorId;
+    _listo = true;
+  }
+
+  @override
+  void dispose() {
+    _pollos.dispose();
+    _libras.dispose();
+    _menudencia.dispose();
+    super.dispose();
+  }
+
+  void _guardar(Pedido p) {
+    final q = leerEntero(_pollos.text);
+    final libras = leerNumero(_libras.text) ?? 0;
+    final men = leerNumero(_menudencia.text) ?? 0;
+    if (q == null || q <= 0) {
+      aviso(context, 'Escribe la cantidad de pollos');
+      return;
+    }
+    final store = StoreScope.read(context);
+    store.hacer(
+      (n) => n.repartir(
+        store.uid,
+        p,
+        pollos: q,
+        librasPollo: libras,
+        librasMenudencia: men,
+        repartidorId: _repartidorId,
+      ),
+    );
+    aviso(context, 'Pedido #${p.numero} guardado');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final n = StoreScope.of(context).negocio;
+    final p = n.pedido(widget.pedidoId)!;
+    final c = n.cliente(p.clienteId);
+    final zona = c?.zona ?? Zona.guayzimi;
+    final precio = p.entregado ? p.precioPollo : n.precios.polloPara(zona);
+    final precioMen = p.entregado ? p.precioMenudencia : n.precios.menudencia;
+    final valor = valorPedido(
+      librasPollo: leerNumero(_libras.text) ?? 0,
+      librasMenudencia: leerNumero(_menudencia.text) ?? 0,
+      precioPollo: precio,
+      precioMenudencia: precioMen,
+    );
+    final repartidores = n.repartidores;
+    if (_repartidorId != null &&
+        !repartidores.any((u) => u.id == _repartidorId)) {
+      _repartidorId = null;
+    }
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Pedido #${p.numero}'),
+        actions: [
+          IconButton(
+            tooltip: 'Etiqueta',
+            icon: const Icon(Icons.qr_code_2),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => EtiquetaPage(pedidoId: p.id)),
+            ),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(
+              c?.nombre ?? '—',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            subtitle: Text(
+              '${zona.nombre} · ${dinero(precio)}/lb pollo · ${dinero(precioMen)}/lb menudencia'
+              '${p.entregado ? '\nYa entregado: los precios quedan como estaban' : ''}',
+            ),
+          ),
+          const SizedBox(height: 8),
+          CampoNumero(
+            controller: _pollos,
+            etiqueta: 'Pollos',
+            decimal: false,
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 12),
+          CampoNumero(
+            controller: _libras,
+            etiqueta: 'Peso en la balanza',
+            sufijo: 'lb',
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 12),
+          CampoNumero(
+            controller: _menudencia,
+            etiqueta: 'Menudencia',
+            sufijo: 'lb',
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String?>(
+            initialValue: _repartidorId,
+            decoration: const InputDecoration(
+              labelText: 'Repartidor',
+              border: OutlineInputBorder(),
+            ),
+            items: [
+              const DropdownMenuItem<String?>(
+                value: null,
+                child: Text('Sin asignar'),
+              ),
+              for (final u in repartidores)
+                DropdownMenuItem<String?>(
+                  value: u.id,
+                  child: Text(
+                    '${u.nombre}${u.zona == null ? '' : ' · ${u.zona!.nombre}'}',
+                  ),
+                ),
+            ],
+            onChanged: (v) => setState(() => _repartidorId = v),
+          ),
+          if (repartidores.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text(
+                'No hay repartidores. El dueño los crea en Usuarios.',
+              ),
+            ),
+          const SizedBox(height: 16),
+          Card(
+            child: ListTile(
+              title: const Text('Valor a cobrar'),
+              trailing: Text(
+                dinero(valor),
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          FilledButton.icon(
+            onPressed: () => _guardar(p),
+            icon: const Icon(Icons.save),
+            label: const Text('Guardar'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () {
+              _guardar(p);
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => EtiquetaPage(pedidoId: p.id)),
+              );
+            },
+            icon: const Icon(Icons.print),
+            label: const Text('Guardar y ver etiqueta'),
+          ),
+        ],
+      ),
+    );
+  }
+}

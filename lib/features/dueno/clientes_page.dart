@@ -1,0 +1,238 @@
+import 'package:flutter/material.dart';
+
+import '../../app/formato.dart';
+import '../../app/store.dart';
+import '../../app/widgets.dart';
+import '../../data/modelos.dart';
+
+class ClientesPage extends StatefulWidget {
+  const ClientesPage({super.key});
+
+  @override
+  State<ClientesPage> createState() => _ClientesPageState();
+}
+
+class _ClientesPageState extends State<ClientesPage> {
+  String _buscar = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final n = StoreScope.of(context).negocio;
+    final lista =
+        n.clientes
+            .where(
+              (c) => c.nombre.toLowerCase().contains(_buscar.toLowerCase()),
+            )
+            .toList()
+          ..sort(
+            (a, b) => a.nombre.toLowerCase().compareTo(b.nombre.toLowerCase()),
+          );
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Clientes'),
+        actions: [
+          IconButton(
+            tooltip: 'Importar lista',
+            icon: const Icon(Icons.upload_file),
+            onPressed: () => _importar(context),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => editarCliente(context, null),
+        icon: const Icon(Icons.person_add),
+        label: const Text('Nuevo cliente'),
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: TextField(
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.search),
+                labelText: 'Buscar cliente',
+                border: OutlineInputBorder(),
+              ),
+              onChanged: (v) => setState(() => _buscar = v),
+            ),
+          ),
+          Expanded(
+            child: lista.isEmpty
+                ? const Vacio(
+                    'Todavía no hay clientes. Agrégalos uno por uno o importa una lista.',
+                  )
+                : ListView(
+                    children: [
+                      for (final c in lista)
+                        ListTile(
+                          leading: Icon(
+                            c.activo ? Icons.person : Icons.person_off,
+                          ),
+                          title: Text(c.nombre),
+                          subtitle: Text(
+                            [
+                              c.zona.nombre,
+                              if (c.telefono.isNotEmpty) c.telefono,
+                            ].join(' · '),
+                          ),
+                          trailing: n.deudaDe(c.id) > 0
+                              ? Text(
+                                  'Debe ${dinero(n.deudaDe(c.id))}',
+                                  style: TextStyle(
+                                    color: Theme.of(context).colorScheme.error,
+                                  ),
+                                )
+                              : null,
+                          onTap: () => editarCliente(context, c),
+                        ),
+                    ],
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _importar(BuildContext context) async {
+    final texto = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Importar clientes'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Pega la lista (por ejemplo, copiada de Excel). Una línea por cliente:\n'
+              'nombre; teléfono; zona (guayzimi o fuera)',
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: texto,
+              maxLines: 8,
+              decoration: const InputDecoration(
+                border: OutlineInputBorder(),
+                hintText: 'Doña Lupe; 0991234567; guayzimi',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Importar'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    final store = StoreScope.read(context);
+    var agregados = 0;
+    store.hacer((n) => agregados = n.importarClientes(store.uid, texto.text));
+    aviso(
+      context,
+      'Se agregaron $agregados clientes (los repetidos se omiten)',
+    );
+  }
+}
+
+/// Diálogo para crear o editar un cliente. Devuelve el cliente creado o editado.
+Future<Cliente?> editarCliente(BuildContext context, Cliente? c) async {
+  final nombre = TextEditingController(text: c?.nombre ?? '');
+  final telefono = TextEditingController(text: c?.telefono ?? '');
+  final notas = TextEditingController(text: c?.notas ?? '');
+  var zona = c?.zona ?? Zona.guayzimi;
+  var activo = c?.activo ?? true;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (d) => StatefulBuilder(
+      builder: (d, set) => AlertDialog(
+        title: Text(c == null ? 'Nuevo cliente' : 'Editar cliente'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nombre,
+                decoration: const InputDecoration(labelText: 'Nombre'),
+              ),
+              TextField(
+                controller: telefono,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(
+                  labelText: 'Teléfono / WhatsApp',
+                ),
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<Zona>(
+                initialValue: zona,
+                decoration: const InputDecoration(
+                  labelText: 'Zona (define el precio)',
+                ),
+                items: [
+                  for (final z in Zona.values)
+                    DropdownMenuItem(value: z, child: Text(z.nombre)),
+                ],
+                onChanged: (v) => set(() => zona = v ?? zona),
+              ),
+              TextField(
+                controller: notas,
+                decoration: const InputDecoration(labelText: 'Notas'),
+              ),
+              if (c != null)
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Activo'),
+                  value: activo,
+                  onChanged: (v) => set(() => activo = v),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(d, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(d, true),
+            child: const Text('Guardar'),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (ok != true || !context.mounted) return null;
+  if (nombre.text.trim().isEmpty) {
+    aviso(context, 'Escribe el nombre del cliente');
+    return null;
+  }
+  final store = StoreScope.read(context);
+  Cliente? r = c;
+  store.hacer((n) {
+    if (c == null) {
+      r = n.agregarCliente(
+        store.uid,
+        nombre: nombre.text,
+        telefono: telefono.text,
+        zona: zona,
+        notas: notas.text,
+      );
+    } else {
+      n.editarCliente(
+        store.uid,
+        c,
+        nombre: nombre.text,
+        telefono: telefono.text,
+        zona: zona,
+        notas: notas.text,
+        activo: activo,
+      );
+    }
+  });
+  return r;
+}

@@ -1,0 +1,133 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+void aviso(BuildContext context, String texto) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(texto)));
+}
+
+Future<bool> confirmar(
+  BuildContext context,
+  String titulo,
+  String texto,
+) async {
+  final r = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: Text(titulo),
+      content: Text(texto),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(c, false),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(c, true),
+          child: const Text('Confirmar'),
+        ),
+      ],
+    ),
+  );
+  return r ?? false;
+}
+
+/// Campo de texto para números (acepta coma o punto).
+class CampoNumero extends StatelessWidget {
+  const CampoNumero({
+    super.key,
+    required this.controller,
+    required this.etiqueta,
+    this.decimal = true,
+    this.sufijo,
+    this.onChanged,
+    this.autofocus = false,
+  });
+
+  final TextEditingController controller;
+  final String etiqueta;
+  final bool decimal;
+  final String? sufijo;
+  final ValueChanged<String>? onChanged;
+  final bool autofocus;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: controller,
+      autofocus: autofocus,
+      keyboardType: TextInputType.numberWithOptions(decimal: decimal),
+      inputFormatters: [
+        FilteringTextInputFormatter.allow(
+          RegExp(decimal ? r'[0-9.,]' : r'[0-9]'),
+        ),
+      ],
+      decoration: InputDecoration(
+        labelText: etiqueta,
+        suffixText: sufijo,
+        border: const OutlineInputBorder(),
+      ),
+      onChanged: onChanged,
+    );
+  }
+}
+
+/// Tarjeta pequeña con un dato y su etiqueta.
+class Dato extends StatelessWidget {
+  const Dato(this.etiqueta, this.valor, {super.key, this.color});
+
+  final String etiqueta;
+  final String valor;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return SizedBox(
+      width: 160,
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(etiqueta, style: t.bodySmall),
+              const SizedBox(height: 4),
+              Text(
+                valor,
+                style: t.titleLarge?.copyWith(
+                  color: color,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class Titulo extends StatelessWidget {
+  const Titulo(this.texto, {super.key});
+
+  final String texto;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
+    child: Text(texto, style: Theme.of(context).textTheme.titleMedium),
+  );
+}
+
+class Vacio extends StatelessWidget {
+  const Vacio(this.texto, {super.key});
+
+  final String texto;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(24),
+    child: Center(child: Text(texto, textAlign: TextAlign.center)),
+  );
+}
