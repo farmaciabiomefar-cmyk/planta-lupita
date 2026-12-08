@@ -279,6 +279,20 @@ class _EntregaPageState extends State<EntregaPage> {
               ),
             ],
           ],
+          if (saldo == 0 && !p.entregado && p.valor > 0) ...[
+            const SizedBox(height: 12),
+            const Text('Este pedido ya está pagado.'),
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              onPressed: () {
+                final store = StoreScope.read(context);
+                store.hacer((n) => n.marcarEntregado(store.uid, p));
+                aviso(context, 'Entregado · pagado');
+              },
+              icon: const Icon(Icons.check_circle),
+              label: const Text('Marcar como entregado'),
+            ),
+          ],
           if (saldo == 0 && !p.entregado && p.valor == 0)
             const Padding(
               padding: EdgeInsets.only(top: 12),
