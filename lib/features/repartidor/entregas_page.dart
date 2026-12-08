@@ -26,20 +26,21 @@ class _EntregasPageState extends State<EntregasPage> {
     final repartidorId = esRepartidor ? store.uid : _filtro;
     bool mio(Pedido p) =>
         repartidorId == null || p.repartidorId == repartidorId;
-    // Pedidos de hoy y los de días anteriores que no se entregaron.
-    final lista =
-        n.pedidos
-            .where(
-              (p) =>
-                  mio(p) &&
-                  (p.fecha == f || (!p.entregado && p.fecha.compareTo(f) < 0)),
-            )
-            .toList()
-          ..sort((a, b) {
-            if (a.entregado != b.entregado) return a.entregado ? 1 : -1;
-            return a.numero.compareTo(b.numero);
-          });
+    // Pedidos de hoy, más los de días anteriores sin entregar o con saldo
+    // por cobrar (para poder cobrar deudas aunque el cliente no vuelva a pedir).
+    bool porAtender(Pedido p) =>
+        p.fecha == f ||
+        (p.fecha.compareTo(f) < 0 && (!p.entregado || n.saldoDe(p) > 0));
+    final lista = n.pedidos.where((p) => mio(p) && porAtender(p)).toList()
+      ..sort((a, b) {
+        if (a.entregado != b.entregado) return a.entregado ? 1 : -1;
+        final fe = a.fecha.compareTo(b.fecha);
+        return fe != 0 ? fe : a.numero.compareTo(b.numero);
+      });
     final pendientes = lista.where((p) => !p.entregado).length;
+    final porCobrar = lista
+        .where((p) => p.entregado && n.saldoDe(p) > 0)
+        .length;
     return Scaffold(
       appBar: AppBar(title: Text(esRepartidor ? 'Mis entregas' : 'Entregas')),
       body: ListView(
@@ -65,7 +66,7 @@ class _EntregasPageState extends State<EntregasPage> {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Text(
-              '$pendientes por entregar · ${lista.length - pendientes} entregadas',
+              '$pendientes por entregar · $porCobrar entregadas con deuda',
             ),
           ),
           if (lista.isEmpty) const Vacio('No hay entregas asignadas'),

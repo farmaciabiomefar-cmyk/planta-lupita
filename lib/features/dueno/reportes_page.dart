@@ -4,6 +4,7 @@ import '../../app/formato.dart';
 import '../../app/store.dart';
 import '../../app/widgets.dart';
 import '../../data/modelos.dart';
+import '../repartidor/entrega_page.dart';
 
 enum _Periodo { dia, semana, mes }
 
@@ -132,6 +133,11 @@ class _ReportesPageState extends State<ReportesPage> {
                 for (final p in n.pendientesDe(e.key.id))
                   ListTile(
                     dense: true,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => EntregaPage(pedidoId: p.id),
+                      ),
+                    ),
                     title: Text('Pedido #${p.numero} · ${fechaCorta(p.fecha)}'),
                     subtitle: Text(
                       'Valor ${dinero(p.valor)} · abonado ${dinero(n.pagadoDe(p))}',

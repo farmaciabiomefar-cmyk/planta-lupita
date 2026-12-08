@@ -26,13 +26,26 @@ class AppStore extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     final texto = prefs.getString(_clave);
     Negocio n;
+    String? aviso;
     try {
       n = texto == null ? Negocio.inicial() : Negocio.desdeJson(texto);
     } catch (_) {
+      // Nunca se pierden datos: se guarda una copia exacta de lo que no se
+      // pudo leer antes de empezar con datos nuevos.
+      final copia = '$_respaldo${DateTime.now().millisecondsSinceEpoch}';
+      await prefs.setString(copia, texto!);
       n = Negocio.inicial();
+      aviso =
+          'No se pudieron leer los datos guardados. Se guardó una copia de '
+          'respaldo ($copia) para recuperarlos; avisa al dueño.';
     }
-    return AppStore._(prefs, n);
+    return AppStore._(prefs, n)..avisoCarga = aviso;
   }
+
+  static const _respaldo = 'planta_lupita_respaldo_';
+
+  /// Mensaje para mostrar si hubo un problema al leer los datos.
+  String? avisoCarga;
 
   String get uid => actual?.id ?? '';
 

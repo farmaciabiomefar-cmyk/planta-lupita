@@ -91,6 +91,16 @@ class _LoginPageState extends State<LoginPage> {
                   icon: const Icon(Icons.login),
                   label: const Text('Entrar'),
                 ),
+                if (store.avisoCarga != null) ...[
+                  const SizedBox(height: 16),
+                  Card(
+                    color: Theme.of(context).colorScheme.errorContainer,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Text(store.avisoCarga!),
+                    ),
+                  ),
+                ],
                 if (primerUso) ...[
                   const SizedBox(height: 16),
                   const Text(
