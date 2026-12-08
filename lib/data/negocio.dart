@@ -421,9 +421,11 @@ class Negocio {
       throw StateError('No se cambia el reparto de un pedido entregado');
     }
     final c = cliente(p.clienteId);
-    final antes =
-        '${p.pollos} pollos, ${p.librasPollo} lb, menudencia ${p.librasMenudencia} lb, '
-        'repartidor ${nombreUsuario(p.repartidorId)}';
+    String resumen() =>
+        '${p.pollos} pollos, ${p.librasPollo} lb a \$${p.precioPollo}/lb, '
+        'menudencia ${p.librasMenudencia} lb a \$${p.precioMenudencia}/lb, '
+        'valor \$${p.valor}, repartidor ${nombreUsuario(p.repartidorId)}';
+    final antes = resumen();
     p
       ..pollos = pollos
       ..librasPollo = librasPollo
@@ -433,12 +435,7 @@ class Negocio {
       p.precioPollo = precios.polloPara(c.zona);
       p.precioMenudencia = precios.menudencia;
     }
-    _anotar(
-      por,
-      'Reparto pedido #${p.numero}',
-      antes,
-      '$pollos pollos, $librasPollo lb, menudencia $librasMenudencia lb, repartidor ${nombreUsuario(repartidorId)}',
-    );
+    _anotar(por, 'Reparto pedido #${p.numero}', antes, resumen());
   }
 
   /// El repartidor corrige el peso en la entrega: se guarda el peso original.
@@ -452,8 +449,8 @@ class Negocio {
     _anotar(
       por,
       'Peso corregido pedido #${p.numero}',
-      '${p.librasPollo} lb',
-      '$nuevasLibras lb',
+      '${p.librasPollo} lb, valor \$${p.valor}',
+      '$nuevasLibras lb, valor \$${valorPedido(librasPollo: nuevasLibras, librasMenudencia: p.librasMenudencia, precioPollo: p.precioPollo, precioMenudencia: p.precioMenudencia)}',
     );
     p.librasPollo = nuevasLibras;
   }
