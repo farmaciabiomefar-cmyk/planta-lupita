@@ -70,7 +70,7 @@ class _EntregaPageState extends State<EntregaPage> {
     if (monto <= 0) {
       aviso(
         context,
-        'Escribe cuánto entrega el cliente, o usa "Dejar pendiente"',
+        'Escribe bien cuánto entrega el cliente, o usa "Entregar y dejar pendiente"',
       );
       return;
     }
@@ -155,7 +155,10 @@ class _EntregaPageState extends State<EntregaPage> {
     );
     if (ok != true || !mounted) return;
     final m = leerNumero(c.text) ?? 0;
-    if (m <= 0) return;
+    if (m <= 0) {
+      aviso(context, 'Escribe un monto válido');
+      return;
+    }
     var aplicado = 0.0;
     store.hacer(
       (n) => aplicado = n.registrarPago(store.uid, anterior, m, forma),

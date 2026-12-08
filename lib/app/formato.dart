@@ -16,3 +16,6 @@ String hora(DateTime d) =>
 double? leerNumero(String s) => double.tryParse(s.replaceAll(',', '.').trim());
 
 int? leerEntero(String s) => int.tryParse(s.trim());
+
+/// Campo opcional: vacío = 0; mal escrito (por ejemplo "2..5") = null.
+double? leerOpcional(String s) => s.trim().isEmpty ? 0 : leerNumero(s);

@@ -203,7 +203,11 @@ class _PedidosPageState extends State<PedidosPage> {
       aviso(context, 'Elige el cliente y escribe cuántos pollos');
       return;
     }
-    final men = leerNumero(menudencia.text) ?? 0;
+    final men = leerOpcional(menudencia.text);
+    if (men == null) {
+      aviso(context, 'Revisa la menudencia: el número está mal escrito');
+      return;
+    }
     final cliente = store.negocio.cliente(clienteId)!;
     // Repartidor sugerido según la zona del cliente.
     final sugerido = store.negocio.repartidores

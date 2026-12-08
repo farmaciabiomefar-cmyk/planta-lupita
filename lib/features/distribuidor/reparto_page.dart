@@ -54,10 +54,14 @@ class _RepartoPageState extends State<RepartoPage> {
       return;
     }
     final q = leerEntero(_pollos.text);
-    final libras = leerNumero(_libras.text) ?? 0;
-    final men = leerNumero(_menudencia.text) ?? 0;
+    final libras = leerOpcional(_libras.text);
+    final men = leerOpcional(_menudencia.text);
     if (q == null || q <= 0) {
       aviso(context, 'Escribe la cantidad de pollos');
+      return;
+    }
+    if (libras == null || men == null) {
+      aviso(context, 'Revisa el peso: hay un número mal escrito');
       return;
     }
     final store = StoreScope.read(context);
