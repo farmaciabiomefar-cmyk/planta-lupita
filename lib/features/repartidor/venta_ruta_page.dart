@@ -107,8 +107,9 @@ class _VentaRutaPageState extends State<VentaRutaPage> {
           TextButton.icon(
             onPressed: () async {
               final nuevo = await editarCliente(context, null);
-              if (nuevo != null && mounted)
+              if (nuevo != null && mounted) {
                 setState(() => _clienteId = nuevo.id);
+              }
             },
             icon: const Icon(Icons.person_add),
             label: const Text('Cliente nuevo'),

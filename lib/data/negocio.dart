@@ -278,8 +278,9 @@ class Negocio {
     String? proveedorId,
     String detalle = '',
   }) {
-    if (cantidad <= 0)
+    if (cantidad <= 0) {
       throw ArgumentError('La cantidad debe ser mayor que cero');
+    }
     final m = Movimiento(
       id: nuevoId(),
       tipo: tipo,
@@ -511,8 +512,9 @@ class Negocio {
   }) {
     final r = ResumenVentas();
     for (final p in pedidos) {
-      if (p.fecha.compareTo(desde) < 0 || p.fecha.compareTo(hasta) > 0)
+      if (p.fecha.compareTo(desde) < 0 || p.fecha.compareTo(hasta) > 0) {
         continue;
+      }
       if (repartidorId != null && p.repartidorId != repartidorId) continue;
       r.pedidos++;
       r.pollos += p.pollos;
@@ -521,8 +523,9 @@ class Negocio {
       r.pendiente += saldoDe(p);
     }
     for (final x in pagos) {
-      if (x.fecha.compareTo(desde) < 0 || x.fecha.compareTo(hasta) > 0)
+      if (x.fecha.compareTo(desde) < 0 || x.fecha.compareTo(hasta) > 0) {
         continue;
+      }
       if (repartidorId != null && x.usuarioId != repartidorId) continue;
       if (x.forma == FormaPago.efectivo) {
         r.cobradoEfectivo += x.monto;
@@ -542,8 +545,9 @@ class Negocio {
   Rendimiento rendimiento({required String desde, required String hasta}) {
     final r = Rendimiento();
     for (final m in movimientos) {
-      if (m.fecha.compareTo(desde) < 0 || m.fecha.compareTo(hasta) > 0)
+      if (m.fecha.compareTo(desde) < 0 || m.fecha.compareTo(hasta) > 0) {
         continue;
+      }
       switch (m.tipo) {
         case TipoMovimiento.ingresoVivo:
           r.ingresados += m.cantidad;
@@ -604,10 +608,12 @@ class Negocio {
     n.pedidos.addAll(lista('pedidos').map(Pedido.fromJson));
     n.pagos.addAll(lista('pagos').map(Pago.fromJson));
     n.historial.addAll(lista('historial').map(Cambio.fromJson));
-    if (j['precios'] != null)
+    if (j['precios'] != null) {
       n.precios = Precios.fromJson(j['precios'] as Map<String, dynamic>);
-    if (j['ajustes'] != null)
+    }
+    if (j['ajustes'] != null) {
       n.ajustes = Ajustes.fromJson(j['ajustes'] as Map<String, dynamic>);
+    }
     n.ultimoNumero = (j['ultimoNumero'] as num?)?.toInt() ?? 0;
     if (n.usuarios.isEmpty) {
       n.usuarios.add(

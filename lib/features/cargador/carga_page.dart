@@ -30,8 +30,9 @@ class _CargaPageState extends State<CargaPage> {
       context,
       'Guardar carga',
       '¿Registrar $_cuenta pollos cargados al camión?',
-    ))
+    )) {
       return;
+    }
     if (!mounted) return;
     final store = StoreScope.read(context);
     store.hacer(

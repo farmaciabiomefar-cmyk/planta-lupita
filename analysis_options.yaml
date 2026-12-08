@@ -4,3 +4,8 @@ linter:
   rules:
     prefer_const_constructors: false
     prefer_const_literals_to_create_immutables: false
+
+analyzer:
+  errors:
+    # Flutter movió Material a package:material_ui; la migración queda como tarea aparte.
+    deprecated_member_use: ignore
