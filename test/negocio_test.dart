@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:planta_lupita/app/formato.dart';
 import 'package:planta_lupita/core/calculos.dart';
 import 'package:planta_lupita/data/modelos.dart';
 import 'package:planta_lupita/data/negocio.dart';
@@ -150,5 +151,11 @@ void main() {
     expect(n.historial.last.antes, contains('impresora: —'));
     expect(n.historial.last.despues, contains('impresora: Modelo X'));
     expect(n.historial.last.despues, isNot(contains('Código QR')));
+  });
+
+  test('El peso se muestra con todos sus decimales', () {
+    expect(lb(24), '24 lb');
+    expect(lb(24.5), '24.5 lb');
+    expect(lb(24.25), '24.25 lb');
   });
 }

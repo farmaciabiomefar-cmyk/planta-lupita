@@ -1,7 +1,13 @@
 String dinero(double v) => '\$${v.toStringAsFixed(2)}';
 
-String lb(double v) =>
-    '${v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1)} lb';
+/// Peso con hasta 2 decimales, sin ceros de sobra: 24 lb, 24.5 lb, 24.25 lb.
+String lb(double v) {
+  var t = v.toStringAsFixed(2);
+  if (t.contains('.')) {
+    t = t.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
+  }
+  return '$t lb';
+}
 
 /// AAAA-MM-DD → DD/MM/AAAA
 String fechaCorta(String f) {

@@ -392,8 +392,8 @@ class Negocio {
       clienteId: clienteId,
       origen: origen,
       pollos: pollos,
-      librasPollo: librasPollo,
-      librasMenudencia: librasMenudencia,
+      librasPollo: redondear(librasPollo),
+      librasMenudencia: redondear(librasMenudencia),
       precioPollo: precios.polloPara(c.zona),
       precioMenudencia: precios.menudencia,
       repartidorId: repartidorId,
@@ -428,8 +428,8 @@ class Negocio {
     final antes = resumen();
     p
       ..pollos = pollos
-      ..librasPollo = librasPollo
-      ..librasMenudencia = librasMenudencia
+      ..librasPollo = redondear(librasPollo)
+      ..librasMenudencia = redondear(librasMenudencia)
       ..repartidorId = repartidorId;
     if (c != null && !p.entregado) {
       p.precioPollo = precios.polloPara(c.zona);
@@ -450,9 +450,9 @@ class Negocio {
       por,
       'Peso corregido pedido #${p.numero}',
       '${p.librasPollo} lb, valor \$${p.valor}',
-      '$nuevasLibras lb, valor \$${valorPedido(librasPollo: nuevasLibras, librasMenudencia: p.librasMenudencia, precioPollo: p.precioPollo, precioMenudencia: p.precioMenudencia)}',
+      '${redondear(nuevasLibras)} lb, valor \$${valorPedido(librasPollo: redondear(nuevasLibras), librasMenudencia: p.librasMenudencia, precioPollo: p.precioPollo, precioMenudencia: p.precioMenudencia)}',
     );
-    p.librasPollo = nuevasLibras;
+    p.librasPollo = redondear(nuevasLibras);
   }
 
   List<Pago> pagosDe(Pedido p) =>
