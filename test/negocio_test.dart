@@ -107,5 +107,11 @@ void main() {
     final v = n.ventas(desde: '2026-12-01', hasta: '2026-12-31');
     eq(v.cobrado, 65.0, 'cobrado total');
     expect(n.historial, isNotEmpty);
+    final prov = n.agregarProveedor(d, nombre: 'Granja Uno', telefono: '0991');
+    final antes = n.historial.length;
+    n.editarProveedor(d, prov, nombre: 'Granja 1', telefono: '0992');
+    eq(prov.nombre, 'Granja 1', 'proveedor editado');
+    eq(n.historial.length, antes + 1, 'edición de proveedor en historial');
+    eq(n.historial.last.antes, 'Granja Uno, 0991', 'valor anterior guardado');
   });
 }

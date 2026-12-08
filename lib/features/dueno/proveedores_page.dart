@@ -91,9 +91,12 @@ class ProveedoresPage extends StatelessWidget {
           telefono: telefono.text,
         );
       } else {
-        p
-          ..nombre = nombre.text.trim()
-          ..telefono = telefono.text.trim();
+        n.editarProveedor(
+          store.uid,
+          p,
+          nombre: nombre.text,
+          telefono: telefono.text,
+        );
       }
     });
   }

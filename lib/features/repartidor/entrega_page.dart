@@ -173,6 +173,8 @@ class _EntregaPageState extends State<EntregaPage> {
     final p = n.pedido(widget.pedidoId)!;
     final c = n.cliente(p.clienteId);
     final saldo = n.saldoDe(p);
+    // Un pedido con pollos no se entrega ni se cobra sin su peso.
+    final sinPesar = !p.entregado && p.pollos > 0 && p.librasPollo <= 0;
     final anteriores = n.pendientesDe(p.clienteId, excepto: p.id);
     final deudaAnterior = anteriores.fold(0.0, (s, x) => s + n.saldoDe(x));
     final monto = leerNumero(_monto.text) ?? 0;
@@ -235,7 +237,7 @@ class _EntregaPageState extends State<EntregaPage> {
                 label: const Text('El peso cambió: corregir'),
               ),
             ),
-          if (saldo > 0) ...[
+          if (saldo > 0 && !sinPesar) ...[
             const Titulo('Cobro'),
             CampoNumero(
               controller: _monto,
@@ -279,7 +281,7 @@ class _EntregaPageState extends State<EntregaPage> {
               ),
             ],
           ],
-          if (saldo == 0 && !p.entregado && p.valor > 0) ...[
+          if (saldo == 0 && !p.entregado && p.valor > 0 && !sinPesar) ...[
             const SizedBox(height: 12),
             const Text('Este pedido ya está pagado.'),
             const SizedBox(height: 8),
@@ -293,11 +295,16 @@ class _EntregaPageState extends State<EntregaPage> {
               label: const Text('Marcar como entregado'),
             ),
           ],
-          if (saldo == 0 && !p.entregado && p.valor == 0)
-            const Padding(
-              padding: EdgeInsets.only(top: 12),
-              child: Text(
-                'Este pedido aún no tiene peso. Pide al distribuidor que lo pese o corrige el peso.',
+          if (sinPesar)
+            Card(
+              color: cs.errorContainer,
+              child: const Padding(
+                padding: EdgeInsets.all(12),
+                child: Text(
+                  'Falta pesar este pedido. Pide al distribuidor que lo pese, '
+                  'o pésalo y usa «El peso cambió: corregir». '
+                  'No se puede entregar ni cobrar sin peso.',
+                ),
               ),
             ),
           if (anteriores.isNotEmpty) ...[

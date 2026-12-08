@@ -195,6 +195,23 @@ class Negocio {
     return p;
   }
 
+  void editarProveedor(
+    String por,
+    Proveedor p, {
+    required String nombre,
+    required String telefono,
+  }) {
+    _anotar(
+      por,
+      'Proveedor editado: ${p.nombre}',
+      '${p.nombre}, ${p.telefono}',
+      '${nombre.trim()}, ${telefono.trim()}',
+    );
+    p
+      ..nombre = nombre.trim()
+      ..telefono = telefono.trim();
+  }
+
   /// Importa una lista pegada: una línea por registro,
   /// "nombre; teléfono; zona" (zona: guayzimi o fuera). Devuelve cuántos agregó.
   int importarClientes(String por, String texto) {

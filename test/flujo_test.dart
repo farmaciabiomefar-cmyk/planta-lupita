@@ -143,4 +143,28 @@ void main() {
     expect(store.negocio.saldoDe(x), 20.5);
     expect(store.negocio.deudaDe(lupe.id), 20.5);
   });
+
+  testWidgets('No se entrega ni cobra un pedido sin pesar', (t) async {
+    final n = Negocio.inicial();
+    final dueno = n.usuarios.first.id;
+    final c = n.agregarCliente(dueno, nombre: 'Tienda Juan');
+    final p = n.crearPedido(
+      dueno,
+      clienteId: c.id,
+      pollos: 7,
+      librasMenudencia: 2,
+    );
+    SharedPreferences.setMockInitialValues({
+      'planta_lupita_datos_v1': n.serializar(),
+    });
+    final store = await AppStore.cargar();
+    store.actual = store.negocio.usuarios.first;
+
+    await t.pumpWidget(_envolver(store, EntregaPage(pedidoId: p.id)));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Falta pesar este pedido'), findsOneWidget);
+    expect(find.text('Entregar y cobrar'), findsNothing);
+    expect(find.text('Entregar y dejar pendiente'), findsNothing);
+    expect(find.text('Marcar como entregado'), findsNothing);
+  });
 }
