@@ -48,21 +48,22 @@ class _RepartoPageState extends State<RepartoPage> {
     super.dispose();
   }
 
-  void _guardar(Pedido p) {
+  /// Devuelve true solo si se guardó.
+  bool _guardar(Pedido p) {
     if (p.entregado) {
       aviso(context, 'El pedido ya fue entregado: no se puede cambiar');
-      return;
+      return false;
     }
     final q = leerEntero(_pollos.text);
     final libras = leerOpcional(_libras.text);
     final men = leerOpcional(_menudencia.text);
     if (q == null || q <= 0) {
       aviso(context, 'Escribe la cantidad de pollos');
-      return;
+      return false;
     }
     if (libras == null || men == null) {
       aviso(context, 'Revisa el peso: hay un número mal escrito');
-      return;
+      return false;
     }
     final store = StoreScope.read(context);
     store.hacer(
@@ -76,6 +77,7 @@ class _RepartoPageState extends State<RepartoPage> {
       ),
     );
     aviso(context, 'Pedido #${p.numero} guardado');
+    return true;
   }
 
   @override
@@ -198,7 +200,7 @@ class _RepartoPageState extends State<RepartoPage> {
           const SizedBox(height: 8),
           OutlinedButton.icon(
             onPressed: () {
-              if (!p.entregado) _guardar(p);
+              if (!p.entregado && !_guardar(p)) return;
               Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => EtiquetaPage(pedidoId: p.id)),
               );
