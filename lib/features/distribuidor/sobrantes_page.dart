@@ -5,9 +5,6 @@ import '../../app/store.dart';
 import '../../app/widgets.dart';
 import '../../data/modelos.dart';
 
-const destinoVenta = 'Venta';
-const destinoFrio = 'Refrigeración';
-
 class SobrantesPage extends StatelessWidget {
   const SobrantesPage({super.key});
 
@@ -16,9 +13,7 @@ class SobrantesPage extends StatelessWidget {
     final n = StoreScope.of(context).negocio;
     final f = hoy();
     final dif = n.diferenciaDelDia(f);
-    final venta = n.sobrantesRegistrados(f, destinoVenta);
-    final frio = n.sobrantesRegistrados(f, destinoFrio);
-    final libres = dif - venta - frio;
+    final so = n.sobrantesDe(f);
     final regs = n.movimientos
         .where((m) => m.tipo == TipoMovimiento.sobrante && m.fecha == f)
         .toList();
@@ -33,9 +28,10 @@ class SobrantesPage extends StatelessWidget {
                 dif >= 0 ? 'Sobrantes del día' : 'Faltantes del día',
                 '${dif.abs()}',
               ),
-              Dato('Publicados para venta', '$venta'),
-              Dato('En refrigeración', '$frio'),
-              Dato('Sin destino', '${libres < 0 ? 0 : libres}'),
+              Dato('En el camión para venta en ruta', '${so.disponibles}'),
+              Dato('Publicados para venta', '${so.publicados}'),
+              Dato('Sin destino', '${so.sinDestino}'),
+              Dato('En refrigeración', '${so.refrigerados}'),
             ],
           ),
           const SizedBox(height: 12),
@@ -44,15 +40,15 @@ class SobrantesPage extends StatelessWidget {
             runSpacing: 8,
             children: [
               FilledButton.icon(
-                onPressed: dif > 0
-                    ? () => _registrar(context, destinoVenta, libres)
+                onPressed: so.sinDestino > 0
+                    ? () => _registrar(context, destinoVenta, so.sinDestino)
                     : null,
                 icon: const Icon(Icons.sell),
                 label: const Text('Publicar para venta'),
               ),
               FilledButton.tonalIcon(
-                onPressed: dif > 0
-                    ? () => _registrar(context, destinoFrio, libres)
+                onPressed: so.disponibles > 0
+                    ? () => _registrar(context, destinoFrio, so.disponibles)
                     : null,
                 icon: const Icon(Icons.ac_unit),
                 label: const Text('Pasar a refrigeración'),
@@ -79,11 +75,9 @@ class SobrantesPage extends StatelessWidget {
   Future<void> _registrar(
     BuildContext context,
     String destino,
-    int sugerido,
+    int maximo,
   ) async {
-    final cantidad = TextEditingController(
-      text: sugerido > 0 ? '$sugerido' : '',
-    );
+    final cantidad = TextEditingController(text: '$maximo');
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
@@ -112,18 +106,11 @@ class SobrantesPage extends StatelessWidget {
     );
     if (ok != true || !context.mounted) return;
     final q = leerEntero(cantidad.text);
-    if (q == null || q <= 0) {
-      aviso(context, 'Escribe una cantidad válida');
+    if (q == null || q <= 0 || q > maximo) {
+      aviso(context, 'Escribe una cantidad entre 1 y $maximo');
       return;
     }
     final store = StoreScope.read(context);
-    store.hacer(
-      (n) => n.registrarMovimiento(
-        store.uid,
-        TipoMovimiento.sobrante,
-        q,
-        detalle: destino,
-      ),
-    );
+    store.hacer((n) => n.registrarSobrante(store.uid, q, destino));
   }
 }

@@ -113,5 +113,29 @@ void main() {
     eq(prov.nombre, 'Granja 1', 'proveedor editado');
     eq(n.historial.length, antes + 1, 'edición de proveedor en historial');
     eq(n.historial.last.antes, 'Granja Uno, 0991', 'valor anterior guardado');
+
+    // Sobrantes: 86 cargados, 25 asignados hoy -> 61 sobran.
+    final so = n.sobrantesDe(hoy());
+    eq(so.disponibles, 61, 'sobrantes disponibles');
+    n.registrarSobrante(d, 6, destinoFrio);
+    eq(n.sobrantesDe(hoy()).disponibles, 55, 'refrigerados salen del camión');
+    n.registrarSobrante(d, 55, destinoVenta);
+    eq(n.sobrantesDe(hoy()).sinDestino, 0, 'sin destino agotado');
+    expect(() => n.registrarSobrante(d, 1, destinoVenta), throwsArgumentError);
+    expect(() => n.registrarSobrante(d, 56, destinoFrio), throwsArgumentError);
+
+    // Historial de cliente guarda todos los campos.
+    final juan = n.clientes.firstWhere((c) => c.nombre == 'Tienda Juan');
+    n.editarCliente(
+      d,
+      juan,
+      nombre: 'Tienda Juan',
+      telefono: '0999',
+      zona: Zona.fuera,
+      notas: '',
+      activo: false,
+    );
+    expect(n.historial.last.antes, contains('teléfono: 0991'));
+    expect(n.historial.last.despues, contains('desactivado'));
   });
 }

@@ -111,13 +111,14 @@ class _ReportesPageState extends State<ReportesPage> {
               Dato('Cargados hoy', '${n.stockDelDia(hasta)}'),
               Dato('Asignados hoy', '${n.asignadosDelDia(hasta)}'),
               Dato(
-                'Sobrantes en venta',
-                '${n.sobrantesRegistrados(hasta, 'Venta')}',
+                'Sobrantes en el camión',
+                '${n.sobrantesDe(hasta).disponibles}',
               ),
               Dato(
-                'En refrigeración',
-                '${n.sobrantesRegistrados(hasta, 'Refrigeración')}',
+                'Publicados para venta',
+                '${n.sobrantesDe(hasta).publicados}',
               ),
+              Dato('En refrigeración', '${n.sobrantesDe(hasta).refrigerados}'),
             ],
           ),
           const Titulo('Quién debe y cuánto'),

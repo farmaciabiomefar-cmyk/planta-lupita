@@ -239,6 +239,10 @@ class Ajustes {
   );
 }
 
+/// Destinos de los pollos sobrantes del día.
+const destinoVenta = 'Venta';
+const destinoFrio = 'Refrigeración';
+
 /// Movimiento de pollos: ingreso vivo, baja, faenamiento, carga o sobrante.
 enum TipoMovimiento { ingresoVivo, baja, faenamiento, carga, sobrante }
 

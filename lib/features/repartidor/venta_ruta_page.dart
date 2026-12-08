@@ -40,11 +40,11 @@ class _VentaRutaPageState extends State<VentaRutaPage> {
       return;
     }
     final store = StoreScope.read(context);
-    final disponibles = store.negocio.diferenciaDelDia(hoy());
+    final disponibles = store.negocio.sobrantesDe(hoy()).disponibles;
     if (disponibles < q) {
       aviso(
         context,
-        'Solo quedan ${disponibles < 0 ? 0 : disponibles} pollos sin asignar en el stock de hoy. '
+        'Solo quedan $disponibles pollos disponibles en el camión hoy (sin contar los refrigerados). '
         'El distribuidor debe resolver el faltante antes de esta venta.',
       );
       return;

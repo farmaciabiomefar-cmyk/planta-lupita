@@ -127,8 +127,8 @@ class Negocio {
     _anotar(
       por,
       'Usuario editado: ${u.nombre}',
-      '${u.nombre}, ${u.rol.nombre}, activo ${u.activo}',
-      '$nombre, ${rol.nombre}, activo $activo',
+      '${u.nombre}, ${u.rol.nombre}, zona ${u.zona?.nombre ?? '—'}, ${u.activo ? 'activo' : 'desactivado'}',
+      '${nombre.trim()}, ${rol.nombre}, zona ${zona?.nombre ?? '—'}, ${activo ? 'activo' : 'desactivado'}${u.pin == pin ? '' : ', PIN cambiado'}',
     );
     u
       ..nombre = nombre.trim()
@@ -166,11 +166,13 @@ class Negocio {
     required String notas,
     required bool activo,
   }) {
+    String resumen(String n, String t, Zona z, String no, bool a) =>
+        'nombre: $n, teléfono: $t, zona: ${z.nombre}, notas: $no, ${a ? 'activo' : 'desactivado'}';
     _anotar(
       por,
       'Cliente editado: ${c.nombre}',
-      '${c.nombre}, ${c.zona.nombre}',
-      '$nombre, ${zona.nombre}',
+      resumen(c.nombre, c.telefono, c.zona, c.notas, c.activo),
+      resumen(nombre.trim(), telefono.trim(), zona, notas.trim(), activo),
     );
     c
       ..nombre = nombre.trim()
@@ -584,6 +586,46 @@ class Negocio {
       }
     }
     return r;
+  }
+
+  /// Sobrantes del día: cuántos siguen en el camión, cuántos se publicaron
+  /// para venta y cuántos quedan sin destino. Los refrigerados salen del
+  /// stock del día y ya no se pueden vender en ruta.
+  ({int disponibles, int publicados, int sinDestino, int refrigerados})
+  sobrantesDe(String fecha) {
+    final frio = sobrantesRegistrados(fecha, destinoFrio);
+    final dif = diferenciaDelDia(fecha) - frio;
+    final disponibles = dif < 0 ? 0 : dif;
+    final venta = sobrantesRegistrados(fecha, destinoVenta);
+    final publicados = venta < disponibles ? venta : disponibles;
+    return (
+      disponibles: disponibles,
+      publicados: publicados,
+      sinDestino: disponibles - publicados,
+      refrigerados: frio,
+    );
+  }
+
+  /// Registra el destino de sobrantes sin pasar de lo que realmente sobra.
+  void registrarSobrante(
+    String por,
+    int cantidad,
+    String destino, {
+    String? fecha,
+  }) {
+    final f = fecha ?? hoy();
+    final s = sobrantesDe(f);
+    final maximo = destino == destinoVenta ? s.sinDestino : s.disponibles;
+    if (cantidad <= 0 || cantidad > maximo) {
+      throw ArgumentError('Solo hay $maximo pollos para $destino');
+    }
+    registrarMovimiento(
+      por,
+      TipoMovimiento.sobrante,
+      cantidad,
+      fecha: f,
+      detalle: destino,
+    );
   }
 
   int sobrantesRegistrados(String fecha, String destino) => movimientos
