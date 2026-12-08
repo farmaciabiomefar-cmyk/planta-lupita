@@ -1,0 +1,161 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:planta_lupita/app/formato.dart';
+import 'package:planta_lupita/core/calculos.dart';
+import 'package:planta_lupita/data/modelos.dart';
+import 'package:planta_lupita/data/negocio.dart';
+
+void eq(Object? a, Object? b, String m) => expect(a, b, reason: m);
+
+void main() {
+  test('Cálculos y reglas de cobro de la Planta Lupita', () {
+    eq(
+      valorPedido(
+        librasPollo: 24,
+        librasMenudencia: 0,
+        precioPollo: 1.55,
+        precioMenudencia: 1.5,
+      ),
+      37.2,
+      '24 lb fuera',
+    );
+    eq(
+      valorPedido(
+        librasPollo: 24,
+        librasMenudencia: 2,
+        precioPollo: 1.50,
+        precioMenudencia: 1.5,
+      ),
+      39.0,
+      'guayzimi + menudencia',
+    );
+    eq(vuelto(40, 26.40), 13.6, 'vuelto');
+    eq(saldoTrasPago(40.50, 20), 20.5, 'abono');
+    eq(saldoTrasPago(10, 20), 0.0, 'saldo no negativo');
+    eq(stockVivo(ingresados: 200, faenados: 86, bajas: 2), 112, 'stock vivo');
+
+    final n = Negocio.inicial();
+    final d = n.usuarios.first.id;
+    final r1 = n.agregarUsuario(
+      d,
+      nombre: 'Rep 1',
+      rol: Rol.repartidor,
+      pin: '1111',
+      zona: Zona.guayzimi,
+    );
+    final lupe = n.agregarCliente(d, nombre: 'Doña Lupe', zona: Zona.guayzimi);
+    final mina = n.agregarCliente(d, nombre: 'Mina Armendi', zona: Zona.fuera);
+    n.registrarMovimiento(d, TipoMovimiento.carga, 86);
+    final lunes = n.crearPedido(
+      d,
+      clienteId: lupe.id,
+      pollos: 10,
+      fecha: '2026-12-07',
+    );
+    n.repartir(
+      d,
+      lunes,
+      pollos: 10,
+      librasPollo: 27,
+      librasMenudencia: 0,
+      repartidorId: r1.id,
+    );
+    eq(lunes.valor, 40.5, 'lunes 27 lb x 1.50');
+    n.registrarPago(r1.id, lunes, 20, FormaPago.efectivo);
+    n.marcarEntregado(r1.id, lunes);
+    eq(n.estadoDe(lunes), EstadoCobro.abono, 'lunes abono');
+    eq(n.saldoDe(lunes), 20.5, 'lunes saldo');
+    final martes = n.crearPedido(d, clienteId: lupe.id, pollos: 10);
+    n.repartir(
+      d,
+      martes,
+      pollos: 10,
+      librasPollo: 30,
+      librasMenudencia: 0,
+      repartidorId: r1.id,
+    );
+    eq(
+      n.registrarPago(r1.id, martes, 100, FormaPago.transferencia),
+      45.0,
+      'aplica solo saldo',
+    );
+    eq(n.estadoDe(martes), EstadoCobro.pagado, 'martes pagado');
+    eq(n.deudaDe(lupe.id), 20.5, 'sigue debiendo lunes');
+    final m = n.crearPedido(d, clienteId: mina.id, pollos: 15);
+    n.repartir(
+      d,
+      m,
+      pollos: 15,
+      librasPollo: 24,
+      librasMenudencia: 0,
+      repartidorId: r1.id,
+    );
+    eq(m.precioPollo, 1.55, 'precio fuera');
+    n.corregirPeso(r1.id, m, 25);
+    eq(m.librasOriginales, 24.0, 'peso original guardado');
+    eq(m.valor, 38.75, 'valor recalculado');
+    eq(n.diferenciaDelDia(hoy()), 86 - 25, 'sobrantes');
+    final n2 = Negocio.desdeJson(n.serializar());
+    eq(n2.deudaDe(lupe.id), 20.5, 'persistencia deuda');
+    eq(n2.pedidos.length, 3, 'persistencia pedidos');
+    eq(
+      n.importarClientes(
+        d,
+        'Tienda Juan; 0991; fuera\nDoña Lupe;;\n\nPollos Ana,0987,guayzimi',
+      ),
+      2,
+      'importar clientes',
+    );
+    eq(n.cliente(n.clientes.last.id)!.nombre, 'Pollos Ana', 'importado');
+    final v = n.ventas(desde: '2026-12-01', hasta: '2026-12-31');
+    eq(v.cobrado, 65.0, 'cobrado total');
+    expect(n.historial, isNotEmpty);
+    final prov = n.agregarProveedor(d, nombre: 'Granja Uno', telefono: '0991');
+    final antes = n.historial.length;
+    n.editarProveedor(d, prov, nombre: 'Granja 1', telefono: '0992');
+    eq(prov.nombre, 'Granja 1', 'proveedor editado');
+    eq(n.historial.length, antes + 1, 'edición de proveedor en historial');
+    eq(n.historial.last.antes, 'Granja Uno, 0991', 'valor anterior guardado');
+
+    // Sobrantes: 86 cargados, 25 asignados hoy -> 61 sobran.
+    final so = n.sobrantesDe(hoy());
+    eq(so.disponibles, 61, 'sobrantes disponibles');
+    n.registrarSobrante(d, 6, destinoFrio);
+    eq(n.sobrantesDe(hoy()).disponibles, 55, 'refrigerados salen del camión');
+    n.registrarSobrante(d, 55, destinoVenta);
+    eq(n.sobrantesDe(hoy()).sinDestino, 0, 'sin destino agotado');
+    expect(() => n.registrarSobrante(d, 1, destinoVenta), throwsArgumentError);
+    expect(() => n.registrarSobrante(d, 56, destinoFrio), throwsArgumentError);
+
+    // Historial de cliente guarda todos los campos.
+    final juan = n.clientes.firstWhere((c) => c.nombre == 'Tienda Juan');
+    n.editarCliente(
+      d,
+      juan,
+      nombre: 'Tienda Juan',
+      telefono: '0999',
+      zona: Zona.fuera,
+      notas: '',
+      activo: false,
+    );
+    expect(n.historial.last.antes, contains('teléfono: 0991'));
+    expect(n.historial.last.despues, contains('desactivado'));
+
+    // Refrigerados también se descuentan en el reparto del distribuidor.
+    eq(n.diferenciaDelDia(hoy()), 55, 'diferencia descuenta refrigerados');
+
+    // Ajustes: el historial guarda impresora y campos de etiqueta.
+    n.guardarAjustes(
+      d,
+      Ajustes(impresoraModelo: 'Modelo X', etiqueta: {'qr': false}),
+    );
+    expect(n.historial.last.antes, contains('impresora: —'));
+    expect(n.historial.last.despues, contains('impresora: Modelo X'));
+    expect(n.historial.last.despues, isNot(contains('Código QR')));
+  });
+
+  test('El peso se muestra con todos sus decimales', () {
+    expect(lb(24), '24 lb');
+    expect(lb(24.5), '24.5 lb');
+    expect(lb(24.25), '24.25 lb');
+  });
+}

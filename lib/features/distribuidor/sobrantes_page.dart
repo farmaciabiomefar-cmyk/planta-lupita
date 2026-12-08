@@ -1,0 +1,116 @@
+import 'package:flutter/material.dart';
+
+import '../../app/formato.dart';
+import '../../app/store.dart';
+import '../../app/widgets.dart';
+import '../../data/modelos.dart';
+
+class SobrantesPage extends StatelessWidget {
+  const SobrantesPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final n = StoreScope.of(context).negocio;
+    final f = hoy();
+    final dif = n.diferenciaDelDia(f);
+    final so = n.sobrantesDe(f);
+    final regs = n.movimientos
+        .where((m) => m.tipo == TipoMovimiento.sobrante && m.fecha == f)
+        .toList();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Sobrantes de hoy')),
+      body: ListView(
+        padding: const EdgeInsets.all(12),
+        children: [
+          Wrap(
+            children: [
+              Dato(
+                dif >= 0 ? 'Sobrantes del día' : 'Faltantes del día',
+                '${dif.abs()}',
+              ),
+              Dato('En el camión para venta en ruta', '${so.disponibles}'),
+              Dato('Publicados para venta', '${so.publicados}'),
+              Dato('Sin destino', '${so.sinDestino}'),
+              Dato('En refrigeración', '${so.refrigerados}'),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton.icon(
+                onPressed: so.sinDestino > 0
+                    ? () => _registrar(context, destinoVenta, so.sinDestino)
+                    : null,
+                icon: const Icon(Icons.sell),
+                label: const Text('Publicar para venta'),
+              ),
+              FilledButton.tonalIcon(
+                onPressed: so.disponibles > 0
+                    ? () => _registrar(context, destinoFrio, so.disponibles)
+                    : null,
+                icon: const Icon(Icons.ac_unit),
+                label: const Text('Pasar a refrigeración'),
+              ),
+            ],
+          ),
+          const Titulo('Registros'),
+          if (regs.isEmpty) const Vacio('Sin registros hoy'),
+          for (final m in regs)
+            ListTile(
+              leading: Icon(
+                m.detalle == destinoVenta ? Icons.sell : Icons.ac_unit,
+              ),
+              title: Text('${m.cantidad} pollos · ${m.detalle}'),
+              subtitle: Text(
+                '${hora(m.creado)} · ${n.nombreUsuario(m.usuarioId)}',
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _registrar(
+    BuildContext context,
+    String destino,
+    int maximo,
+  ) async {
+    final cantidad = TextEditingController(text: '$maximo');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(
+          destino == destinoVenta
+              ? 'Publicar para venta'
+              : 'Pasar a refrigeración',
+        ),
+        content: CampoNumero(
+          controller: cantidad,
+          etiqueta: 'Pollos',
+          decimal: false,
+          autofocus: true,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Registrar'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    final q = leerEntero(cantidad.text);
+    if (q == null || q <= 0 || q > maximo) {
+      aviso(context, 'Escribe una cantidad entre 1 y $maximo');
+      return;
+    }
+    final store = StoreScope.read(context);
+    store.hacer((n) => n.registrarSobrante(store.uid, q, destino));
+  }
+}

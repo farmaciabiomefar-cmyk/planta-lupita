@@ -1,0 +1,148 @@
+import 'package:flutter/material.dart';
+
+import '../../app/store.dart';
+import '../../app/widgets.dart';
+import '../../data/modelos.dart';
+
+class UsuariosPage extends StatelessWidget {
+  const UsuariosPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final n = StoreScope.of(context).negocio;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Usuarios')),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _editar(context, null),
+        icon: const Icon(Icons.person_add),
+        label: const Text('Nuevo usuario'),
+      ),
+      body: ListView(
+        children: [
+          for (final u in n.usuarios)
+            ListTile(
+              leading: Icon(u.activo ? Icons.person : Icons.person_off),
+              title: Text(u.nombre),
+              subtitle: Text(
+                [
+                  u.rol.nombre,
+                  if (u.zona != null) u.zona!.nombre,
+                  if (!u.activo) 'Desactivado',
+                ].join(' · '),
+              ),
+              onTap: () => _editar(context, u),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _editar(BuildContext context, Usuario? u) async {
+    final store = StoreScope.read(context);
+    final nombre = TextEditingController(text: u?.nombre ?? '');
+    final pin = TextEditingController(text: u?.pin ?? '');
+    var rol = u?.rol ?? Rol.repartidor;
+    Zona? zona = u?.zona ?? Zona.guayzimi;
+    var activo = u?.activo ?? true;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, set) => AlertDialog(
+          title: Text(u == null ? 'Nuevo usuario' : 'Editar usuario'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nombre,
+                  decoration: const InputDecoration(labelText: 'Nombre'),
+                ),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<Rol>(
+                  initialValue: rol,
+                  decoration: const InputDecoration(labelText: 'Rol'),
+                  items: [
+                    for (final r in Rol.values)
+                      DropdownMenuItem(value: r, child: Text(r.nombre)),
+                  ],
+                  onChanged: (v) => set(() => rol = v ?? rol),
+                ),
+                if (rol == Rol.repartidor) ...[
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<Zona>(
+                    initialValue: zona,
+                    decoration: const InputDecoration(
+                      labelText: 'Zona de entregas',
+                    ),
+                    items: [
+                      for (final z in Zona.values)
+                        DropdownMenuItem(value: z, child: Text(z.nombre)),
+                    ],
+                    onChanged: (v) => set(() => zona = v),
+                  ),
+                ],
+                const SizedBox(height: 8),
+                TextField(
+                  controller: pin,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'PIN (4 a 6 números)',
+                  ),
+                ),
+                if (u != null)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Activo'),
+                    value: activo,
+                    onChanged: (v) => set(() => activo = v),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Guardar'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    final pinTxt = pin.text.trim();
+    if (nombre.text.trim().isEmpty || !RegExp(r'^\d{4,6}$').hasMatch(pinTxt)) {
+      aviso(context, 'Escribe un nombre y un PIN de 4 a 6 números');
+      return;
+    }
+    if (u != null && u.id == store.uid && (rol != Rol.dueno || !activo)) {
+      aviso(context, 'No puedes quitarte el rol de dueño ni desactivarte');
+      return;
+    }
+    final z = rol == Rol.repartidor ? zona : null;
+    store.hacer((n) {
+      if (u == null) {
+        n.agregarUsuario(
+          store.uid,
+          nombre: nombre.text,
+          rol: rol,
+          pin: pinTxt,
+          zona: z,
+        );
+      } else {
+        n.editarUsuario(
+          store.uid,
+          u,
+          nombre: nombre.text,
+          rol: rol,
+          pin: pinTxt,
+          zona: z,
+          activo: activo,
+        );
+      }
+    });
+  }
+}

@@ -1,0 +1,21 @@
+# Flutter / Dart
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+*.iml
+.idea/
+.vscode/
+.DS_Store
+
+# Secretos (nunca subir)
+google-services.json
+GoogleService-Info.plist
+lib/firebase_options.dart
+*.jks
+*.keystore
+key.properties
+.env

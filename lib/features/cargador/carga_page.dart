@@ -1,0 +1,127 @@
+import 'package:flutter/material.dart';
+
+import '../../app/formato.dart';
+import '../../app/store.dart';
+import '../../app/widgets.dart';
+import '../../data/modelos.dart';
+
+class CargaPage extends StatefulWidget {
+  const CargaPage({super.key});
+
+  @override
+  State<CargaPage> createState() => _CargaPageState();
+}
+
+class _CargaPageState extends State<CargaPage> {
+  int _cuenta = 0;
+  int _carretillas = 0;
+
+  void _sumar(int q, {bool carretilla = false}) => setState(() {
+    _cuenta = (_cuenta + q).clamp(0, 100000);
+    if (carretilla) _carretillas++;
+  });
+
+  Future<void> _guardar() async {
+    if (_cuenta <= 0) {
+      aviso(context, 'Suma los pollos cargados primero');
+      return;
+    }
+    if (!await confirmar(
+      context,
+      'Guardar carga',
+      '¿Registrar $_cuenta pollos cargados al camión?',
+    )) {
+      return;
+    }
+    if (!mounted) return;
+    final store = StoreScope.read(context);
+    store.hacer(
+      (n) => n.registrarMovimiento(store.uid, TipoMovimiento.carga, _cuenta),
+    );
+    setState(() {
+      _cuenta = 0;
+      _carretillas = 0;
+    });
+    aviso(context, 'Carga registrada');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final n = StoreScope.of(context).negocio;
+    final f = hoy();
+    final cargas = n.movimientos
+        .where((m) => m.tipo == TipoMovimiento.carga && m.fecha == f)
+        .toList();
+    final t = Theme.of(context).textTheme;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Carga al camión')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Center(child: Text('$_cuenta', style: t.displayLarge)),
+          Center(
+            child: Text('pollos en esta carga · $_carretillas carretillas'),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            height: 64,
+            child: FilledButton.icon(
+              onPressed: () => _sumar(15, carretilla: true),
+              icon: const Icon(Icons.add),
+              label: const Text(
+                'Carretilla (+15)',
+                style: TextStyle(fontSize: 20),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              for (final q in [5, 1, -1, -5])
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: OutlinedButton(
+                      onPressed: () => _sumar(q),
+                      child: Text(q > 0 ? '+$q' : '$q'),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          TextButton(
+            onPressed: () => setState(() {
+              _cuenta = 0;
+              _carretillas = 0;
+            }),
+            child: const Text('Empezar de cero'),
+          ),
+          const SizedBox(height: 8),
+          FilledButton.icon(
+            onPressed: _guardar,
+            icon: const Icon(Icons.save),
+            label: const Text('Guardar carga'),
+          ),
+          const Titulo('Cargas de hoy'),
+          if (cargas.isEmpty) const Vacio('Todavía no hay cargas hoy'),
+          for (final m in cargas)
+            ListTile(
+              leading: const Icon(Icons.fire_truck),
+              title: Text('${m.cantidad} pollos'),
+              subtitle: Text(
+                '${hora(m.creado)} · ${n.nombreUsuario(m.usuarioId)}',
+              ),
+            ),
+          if (cargas.isNotEmpty)
+            ListTile(
+              title: const Text('Stock del día'),
+              trailing: Text(
+                '${n.stockDelDia(f)} pollos',
+                style: t.titleMedium,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

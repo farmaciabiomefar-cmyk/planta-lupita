@@ -1,0 +1,222 @@
+import 'package:flutter/material.dart';
+
+import '../../app/store.dart';
+import '../../data/modelos.dart';
+import '../administradora/pollos_vivos_page.dart';
+import '../cargador/carga_page.dart';
+import '../distribuidor/pedidos_page.dart';
+import '../distribuidor/sobrantes_page.dart';
+import '../dueno/ajustes_page.dart';
+import '../dueno/clientes_page.dart';
+import '../dueno/historial_page.dart';
+import '../dueno/panel_page.dart';
+import '../dueno/precios_page.dart';
+import '../dueno/proveedores_page.dart';
+import '../dueno/reportes_page.dart';
+import '../dueno/usuarios_page.dart';
+import '../repartidor/entregas_page.dart';
+import '../repartidor/resumen_dia_page.dart';
+import '../repartidor/venta_ruta_page.dart';
+
+class _Modulo {
+  const _Modulo(this.titulo, this.icono, this.pagina);
+
+  final String titulo;
+  final IconData icono;
+  final Widget Function() pagina;
+}
+
+final _panel = _Modulo(
+  'Panel del día',
+  Icons.dashboard,
+  () => const PanelPage(),
+);
+final _pedidos = _Modulo(
+  'Pedidos y reparto',
+  Icons.assignment,
+  () => const PedidosPage(),
+);
+final _entregas = _Modulo(
+  'Entregas',
+  Icons.local_shipping,
+  () => const EntregasPage(),
+);
+final _ventaRuta = _Modulo(
+  'Venta en ruta',
+  Icons.add_shopping_cart,
+  () => const VentaRutaPage(),
+);
+final _resumen = _Modulo(
+  'Resumen del día',
+  Icons.receipt_long,
+  () => const ResumenDiaPage(),
+);
+final _vivos = _Modulo(
+  'Pollos vivos y faenamiento',
+  Icons.egg_alt,
+  () => const PollosVivosPage(),
+);
+final _carga = _Modulo(
+  'Carga al camión',
+  Icons.fire_truck,
+  () => const CargaPage(),
+);
+final _sobrantes = _Modulo(
+  'Sobrantes',
+  Icons.inventory_2,
+  () => const SobrantesPage(),
+);
+final _reportes = _Modulo(
+  'Reportes',
+  Icons.bar_chart,
+  () => const ReportesPage(),
+);
+final _clientes = _Modulo('Clientes', Icons.people, () => const ClientesPage());
+final _proveedores = _Modulo(
+  'Proveedores',
+  Icons.agriculture,
+  () => const ProveedoresPage(),
+);
+final _usuarios = _Modulo(
+  'Usuarios',
+  Icons.manage_accounts,
+  () => const UsuariosPage(),
+);
+final _precios = _Modulo(
+  'Precios',
+  Icons.attach_money,
+  () => const PreciosPage(),
+);
+final _ajustes = _Modulo('Ajustes', Icons.settings, () => const AjustesPage());
+final _historial = _Modulo(
+  'Historial de cambios',
+  Icons.history,
+  () => const HistorialPage(),
+);
+
+List<_Modulo> _modulosDe(Rol rol) => switch (rol) {
+  Rol.dueno => [
+    _panel,
+    _pedidos,
+    _entregas,
+    _vivos,
+    _carga,
+    _sobrantes,
+    _reportes,
+    _clientes,
+    _proveedores,
+    _usuarios,
+    _precios,
+    _ajustes,
+    _historial,
+  ],
+  Rol.administradora => [_vivos, _pedidos, _clientes, _proveedores, _reportes],
+  Rol.cargador => [_carga],
+  Rol.distribuidor => [_pedidos, _sobrantes, _clientes],
+  Rol.repartidor => [_entregas, _ventaRuta, _resumen],
+};
+
+class InicioPage extends StatelessWidget {
+  const InicioPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = StoreScope.of(context);
+    final u = store.actual!;
+    final modulos = _modulosDe(u.rol);
+    return Scaffold(
+      appBar: AppBar(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              store.negocio.ajustes.nombrePlanta,
+              overflow: TextOverflow.ellipsis,
+            ),
+            Text(
+              '${u.nombre} · ${u.rol.nombre}',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        ),
+        actions: [
+          const _EstadoSync(),
+          IconButton(
+            tooltip: 'Salir',
+            icon: const Icon(Icons.logout),
+            onPressed: store.salir,
+          ),
+        ],
+      ),
+      body: GridView.extent(
+        maxCrossAxisExtent: 220,
+        padding: const EdgeInsets.all(12),
+        mainAxisSpacing: 8,
+        crossAxisSpacing: 8,
+        childAspectRatio: 1.1,
+        children: [
+          for (final m in modulos)
+            Card(
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () =>
+                    Navigator.of(context)
+                        .push(MaterialPageRoute(builder: (_) => m.pagina())),
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        m.icono,
+                        size: 32,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      const SizedBox(height: 6),
+                      Flexible(
+                        child: Text(
+                          m.titulo,
+                          textAlign: TextAlign.center,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EstadoSync extends StatelessWidget {
+  const _EstadoSync();
+
+  @override
+  Widget build(BuildContext context) {
+    final store = StoreScope.of(context);
+    final texto = store.servidorConfigurado
+        ? (store.porEnviar == 0
+              ? 'Todo enviado'
+              : '${store.porEnviar} por enviar')
+        : 'Modo local';
+    return Tooltip(
+      message: store.servidorConfigurado
+          ? 'Se sincroniza solo cuando hay datos o WiFi'
+          : 'Los datos se guardan en este equipo. La sincronización entre equipos se activa al conectar el servidor.',
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Chip(
+          avatar: Icon(
+            store.servidorConfigurado ? Icons.cloud_done : Icons.phone_android,
+            size: 18,
+          ),
+          label: Text(texto),
+        ),
+      ),
+    );
+  }
+}

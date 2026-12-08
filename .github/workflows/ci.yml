@@ -1,0 +1,117 @@
+name: Compilar y probar
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      apple:
+        description: "Compilar también macOS e iOS (gasta más minutos)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_CREATE: flutter create --org ec.lupita --project-name planta_lupita --platforms=android,ios,windows,macos,web .
+
+jobs:
+  pruebas:
+    name: Análisis y pruebas
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generar carpetas de plataformas que falten
+        run: |
+          $FLUTTER_CREATE
+          git status --porcelain test/ | grep -q widget_test.dart && rm -f test/widget_test.dart || true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+  android:
+    name: APK Android
+    needs: pruebas
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: |
+          $FLUTTER_CREATE
+          rm -f test/widget_test.dart
+      - run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: planta-lupita-android
+          path: build/app/outputs/flutter-apk/app-release.apk
+
+  windows:
+    name: Windows
+    needs: pruebas
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter create --org ec.lupita --project-name planta_lupita --platforms=windows .
+      - run: flutter build windows --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: planta-lupita-windows
+          path: build/windows/x64/runner/Release/
+
+  web:
+    name: Web (prueba en navegador)
+    needs: pruebas
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: |
+          $FLUTTER_CREATE
+          rm -f test/widget_test.dart
+      - run: flutter build web --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: planta-lupita-web
+          path: build/web/
+
+  apple:
+    name: macOS e iOS
+    needs: pruebas
+    if: github.event_name == 'workflow_dispatch' && inputs.apple
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: |
+          $FLUTTER_CREATE
+          rm -f test/widget_test.dart
+      - run: flutter build macos --release
+      - run: flutter build ios --release --no-codesign
+      - uses: actions/upload-artifact@v4
+        with:
+          name: planta-lupita-macos
+          path: build/macos/Build/Products/Release/
