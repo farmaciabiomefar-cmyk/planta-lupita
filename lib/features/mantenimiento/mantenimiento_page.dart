@@ -176,6 +176,15 @@ class _MantenimientoPageState extends State<MantenimientoPage> {
     final precio = TextEditingController(text: '${p.precioPollo}');
     final precioMen = TextEditingController(text: '${p.precioMenudencia}');
     final motivo = TextEditingController();
+    // Valores al abrir: un campo que no se toca conserva el valor vigente
+    // del pedido, aunque otro equipo lo haya cambiado mientras tanto.
+    final ini = [
+      pollos.text,
+      libras.text,
+      men.text,
+      precio.text,
+      precioMen.text,
+    ];
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
@@ -236,11 +245,17 @@ class _MantenimientoPageState extends State<MantenimientoPage> {
       ),
     );
     if (ok != true || !context.mounted) return;
-    final q = leerEntero(pollos.text);
-    final lbs = leerOpcional(libras.text);
-    final lbm = leerOpcional(men.text);
-    final pp = leerNumero(precio.text);
-    final pm = leerNumero(precioMen.text);
+    final q = pollos.text == ini[0] ? p.pollos : leerEntero(pollos.text);
+    final lbs = libras.text == ini[1]
+        ? p.librasPollo
+        : leerOpcional(libras.text);
+    final lbm = men.text == ini[2]
+        ? p.librasMenudencia
+        : leerOpcional(men.text);
+    final pp = precio.text == ini[3] ? p.precioPollo : leerNumero(precio.text);
+    final pm = precioMen.text == ini[4]
+        ? p.precioMenudencia
+        : leerNumero(precioMen.text);
     if (q == null ||
         q <= 0 ||
         lbs == null ||
