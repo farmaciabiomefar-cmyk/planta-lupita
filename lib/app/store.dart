@@ -137,7 +137,18 @@ class AppStore extends ChangeNotifier {
 
   String get uid => actual?.id ?? '';
 
-  bool get esDueno => actual?.rol == Rol.dueno;
+  bool get esDueno =>
+      actual?.rol == Rol.dueno || actual?.rol == Rol.mantenimiento;
+
+  /// Mantenimiento: marca todos los datos para volver a enviarlos completos.
+  void reenviarTodo() {
+    for (final clave in negocio.documentos().keys) {
+      pendientes.marcarCompleto(clave);
+    }
+    _guardarLocal();
+    _sync?.enviar();
+    notifyListeners();
+  }
 
   /// Ejecuta un cambio, lo guarda en el teléfono y avisa a las pantallas.
   void hacer(void Function(Negocio n) accion) {

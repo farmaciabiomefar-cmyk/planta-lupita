@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app/store.dart';
+import 'features/auth/cambiar_pin_page.dart';
 import 'features/auth/conectar_page.dart';
 import 'features/auth/login_page.dart';
 import 'features/inicio/inicio_page.dart';
@@ -36,6 +37,9 @@ class _Raiz extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
     if (store.debeConectarse) return const ConectarPage();
-    return store.actual == null ? const LoginPage() : const InicioPage();
+    final u = store.actual;
+    if (u == null) return const LoginPage();
+    if (store.negocio.debeCambiarPin(u)) return const CambiarPinPage();
+    return const InicioPage();
   }
 }

@@ -1,0 +1,244 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../app/formato.dart';
+import '../../app/store.dart';
+import '../../app/widgets.dart';
+import '../../data/modelos.dart';
+
+/// Herramientas del perfil de mantenimiento: estado de la sincronización,
+/// respaldo de datos, restablecer PIN y corregir pedidos ya entregados.
+/// Toda corrección queda en el historial.
+class MantenimientoPage extends StatelessWidget {
+  const MantenimientoPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = StoreScope.of(context);
+    final n = store.negocio;
+    final cs = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Mantenimiento')),
+      body: ListView(
+        padding: const EdgeInsets.all(12),
+        children: [
+          const Titulo('Sincronización'),
+          Wrap(
+            children: [
+              Dato(
+                'Estado',
+                !store.servidorConfigurado
+                    ? 'Modo local'
+                    : store.errorSync != null
+                    ? 'Con error'
+                    : 'Conectado',
+                color: store.errorSync != null ? cs.error : null,
+              ),
+              Dato('Cambios por enviar', '${store.porEnviar}'),
+              Dato('Usuarios', '${n.usuarios.length}'),
+              Dato('Clientes', '${n.clientes.length}'),
+              Dato('Pedidos', '${n.pedidos.length}'),
+              Dato('Pagos', '${n.pagos.length}'),
+            ],
+          ),
+          if (store.errorSync != null)
+            Card(
+              color: cs.errorContainer,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: SelectableText(store.errorSync!),
+              ),
+            ),
+          ListTile(
+            leading: const Icon(Icons.cloud_upload),
+            title: const Text('Reenviar todos los datos de este equipo'),
+            subtitle: const Text(
+              'Útil si un equipo estuvo mucho tiempo sin conexión. '
+              'No borra nada; solo vuelve a subir lo que tiene este equipo.',
+            ),
+            onTap: () async {
+              if (await confirmar(
+                context,
+                'Reenviar todo',
+                '¿Volver a enviar todos los datos de este equipo al servidor?',
+              )) {
+                store.reenviarTodo();
+                if (context.mounted) aviso(context, 'Reenvío iniciado');
+              }
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.save_alt),
+            title: const Text('Copiar respaldo completo'),
+            subtitle: const Text(
+              'Copia todos los datos (formato JSON) para guardarlos en un archivo.',
+            ),
+            onTap: () async {
+              await Clipboard.setData(ClipboardData(text: n.serializar()));
+              if (context.mounted) {
+                aviso(context, 'Respaldo copiado. Pégalo en un archivo .json');
+              }
+            },
+          ),
+          const Titulo('Usuarios'),
+          for (final u in n.usuarios)
+            ListTile(
+              leading: Icon(u.activo ? Icons.person : Icons.person_off),
+              title: Text(u.nombre),
+              subtitle: Text(
+                [
+                  u.rol.nombre,
+                  if (n.debeCambiarPin(u)) 'debe cambiar PIN',
+                  if (!u.activo) 'desactivado',
+                ].join(' · '),
+              ),
+              trailing: u.id == store.uid
+                  ? null
+                  : TextButton(
+                      onPressed: () async {
+                        if (await confirmar(
+                          context,
+                          'Restablecer PIN',
+                          'El PIN de ${u.nombre} vuelve a 1234 y deberá '
+                              'cambiarlo al entrar.',
+                        )) {
+                          store.hacer(
+                            (n) => n.editarUsuario(
+                              store.uid,
+                              u,
+                              nombre: u.nombre,
+                              rol: u.rol,
+                              pin: '1234',
+                              zona: u.zona,
+                              activo: u.activo,
+                            ),
+                          );
+                          if (context.mounted)
+                            aviso(context, 'PIN restablecido');
+                        }
+                      },
+                      child: const Text('Restablecer PIN'),
+                    ),
+            ),
+          const Titulo('Corregir pedidos (incluso entregados)'),
+          for (final p in n.pedidos.reversed.take(60))
+            ListTile(
+              dense: true,
+              title: Text(
+                '#${p.numero} · ${n.nombreCliente(p.clienteId)} · ${fechaCorta(p.fecha)}',
+              ),
+              subtitle: Text(
+                '${p.pollos} pollos · ${lb(p.librasPollo)} · ${dinero(p.valor)}'
+                '${p.entregado ? ' · entregado' : ''}',
+              ),
+              trailing: const Icon(Icons.edit),
+              onTap: () => _corregir(context, p),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _corregir(BuildContext context, Pedido p) async {
+    final pollos = TextEditingController(text: '${p.pollos}');
+    final libras = TextEditingController(text: '${p.librasPollo}');
+    final men = TextEditingController(text: '${p.librasMenudencia}');
+    final precio = TextEditingController(text: '${p.precioPollo}');
+    final precioMen = TextEditingController(text: '${p.precioMenudencia}');
+    final motivo = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('Corregir pedido #${p.numero}'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CampoNumero(
+                controller: pollos,
+                etiqueta: 'Pollos',
+                decimal: false,
+              ),
+              const SizedBox(height: 8),
+              CampoNumero(
+                controller: libras,
+                etiqueta: 'Libras de pollo',
+                sufijo: 'lb',
+              ),
+              const SizedBox(height: 8),
+              CampoNumero(
+                controller: men,
+                etiqueta: 'Libras de menudencia',
+                sufijo: 'lb',
+              ),
+              const SizedBox(height: 8),
+              CampoNumero(
+                controller: precio,
+                etiqueta: 'Precio pollo',
+                sufijo: 'USD/lb',
+              ),
+              const SizedBox(height: 8),
+              CampoNumero(
+                controller: precioMen,
+                etiqueta: 'Precio menudencia',
+                sufijo: 'USD/lb',
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: motivo,
+                decoration: const InputDecoration(
+                  labelText: 'Motivo de la corrección (obligatorio)',
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Corregir'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    final q = leerEntero(pollos.text);
+    final lbs = leerOpcional(libras.text);
+    final lbm = leerOpcional(men.text);
+    final pp = leerNumero(precio.text);
+    final pm = leerNumero(precioMen.text);
+    if (q == null ||
+        q <= 0 ||
+        lbs == null ||
+        lbm == null ||
+        pp == null ||
+        pp <= 0 ||
+        pm == null ||
+        pm < 0) {
+      aviso(context, 'Revisa los números');
+      return;
+    }
+    if (motivo.text.trim().isEmpty) {
+      aviso(context, 'Escribe el motivo de la corrección');
+      return;
+    }
+    final store = StoreScope.read(context);
+    store.hacer(
+      (n) => n.corregirPedido(
+        store.uid,
+        p,
+        pollos: q,
+        librasPollo: lbs,
+        librasMenudencia: lbm,
+        precioPollo: pp,
+        precioMenudencia: pm,
+        motivo: motivo.text.trim(),
+      ),
+    );
+    aviso(context, 'Pedido #${p.numero} corregido (queda en el historial)');
+  }
+}

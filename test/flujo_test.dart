@@ -47,6 +47,17 @@ void main() {
     await _tocar(t, 'Entrar');
 
     expect(store.actual?.rol, Rol.dueno);
+    // Primer ingreso con 1234: debe cambiar el PIN antes de seguir.
+    expect(find.text('Hola Dueño: cambia tu PIN'), findsOneWidget);
+    await _escribir(t, 'PIN nuevo', '1234');
+    await _escribir(t, 'Repite el PIN nuevo', '1234');
+    await _tocar(t, 'Guardar PIN');
+    expect(find.text('No puedes usar 1234'), findsOneWidget);
+    await _escribir(t, 'PIN nuevo', '5821');
+    await _escribir(t, 'Repite el PIN nuevo', '5821');
+    await _tocar(t, 'Guardar PIN');
+    expect(store.actual!.pin, '5821');
+    expect(store.negocio.debeCambiarPin(store.actual!), isFalse);
     expect(find.text('Panel del día'), findsOneWidget);
   });
 

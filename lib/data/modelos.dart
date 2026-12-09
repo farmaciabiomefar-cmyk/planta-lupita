@@ -20,7 +20,14 @@ String hoy() => fechaDe(DateTime.now());
 double _d(Object? v) => v == null ? 0 : (v as num).toDouble();
 int _i(Object? v) => v == null ? 0 : (v as num).toInt();
 
-enum Rol { dueno, administradora, cargador, distribuidor, repartidor }
+enum Rol {
+  dueno,
+  administradora,
+  cargador,
+  distribuidor,
+  repartidor,
+  mantenimiento,
+}
 
 extension RolTexto on Rol {
   String get nombre => switch (this) {
@@ -29,6 +36,7 @@ extension RolTexto on Rol {
     Rol.cargador => 'Cargador',
     Rol.distribuidor => 'Distribuidor',
     Rol.repartidor => 'Repartidor',
+    Rol.mantenimiento => 'Mantenimiento',
   };
 }
 
@@ -87,6 +95,7 @@ class Usuario {
     required this.pin,
     this.zona,
     this.activo = true,
+    this.debeCambiarPin = false,
   });
 
   final String id;
@@ -96,6 +105,9 @@ class Usuario {
   Zona? zona; // solo repartidores
   bool activo;
 
+  /// El PIN lo puso otra persona: se debe cambiar al entrar.
+  bool debeCambiarPin;
+
   /// Copia los datos de otra versión del mismo usuario (de otro equipo).
   void copiarDe(Usuario o) {
     nombre = o.nombre;
@@ -103,6 +115,7 @@ class Usuario {
     pin = o.pin;
     zona = o.zona;
     activo = o.activo;
+    debeCambiarPin = o.debeCambiarPin;
   }
 
   Map<String, Object?> toJson() => {
@@ -112,6 +125,7 @@ class Usuario {
     'pin': pin,
     'zona': zona?.name,
     'activo': activo,
+    'debeCambiarPin': debeCambiarPin,
   };
 
   factory Usuario.fromJson(Map<String, dynamic> j) => Usuario(
@@ -123,6 +137,7 @@ class Usuario {
         ? null
         : _enum(Zona.values, j['zona'], Zona.guayzimi),
     activo: j['activo'] as bool? ?? true,
+    debeCambiarPin: j['debeCambiarPin'] as bool? ?? false,
   );
 }
 
