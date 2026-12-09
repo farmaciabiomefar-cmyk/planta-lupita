@@ -42,6 +42,7 @@ class Sincronizador {
   FirebaseFirestore? _db;
 
   bool listo = false;
+  bool _yaSincronizabaAntes = true;
   String? error;
 
   int get porEnviar => pendientes.cantidad;
@@ -78,6 +79,7 @@ class Sincronizador {
         }
       }
 
+      _yaSincronizabaAntes = pendientes.yaSincronizo;
       if (!pendientes.yaSincronizo) {
         // Primera conexión de este equipo: si la planta ya tiene dueño,
         // el usuario semilla de este equipo no se comparte.
@@ -95,10 +97,24 @@ class Sincronizador {
       }
 
       // Lo del servidor se aplica respetando los cambios locales pendientes.
+      // En la primera conexión, si un dato de este equipo era distinto, su
+      // valor anterior queda guardado en el historial (nada se pierde).
+      final primera = !_yaSincronizabaAntes;
+      final conservados = <String, String>{};
       servidor.forEach((clave, remoto) {
         final p = clave.split('/');
-        final unido = pendientes.fusionar(clave, remoto, n.documento(clave));
+        final local = n.documento(clave);
+        final unido = pendientes.fusionar(clave, remoto, local);
+        if (primera &&
+            local != null &&
+            p[0] != 'historial' &&
+            _firma(unido) != _firma(local)) {
+          conservados[clave] = jsonEncode(local);
+        }
         n.aplicarRemoto(p[0], p[1], unido);
+      });
+      conservados.forEach((clave, antes) {
+        n.anotarRespaldo(clave, antes, n.documento(clave));
       });
 
       // Lo que solo existe en este equipo se sube completo.

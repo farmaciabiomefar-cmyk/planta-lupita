@@ -489,14 +489,19 @@ class Negocio {
       pedidos.where((p) => excedenteDe(p) > 0).toList()
         ..sort((a, b) => a.fecha.compareTo(b.fecha));
 
-  /// Devuelve al cliente lo cobrado de más: se registra un pago negativo
-  /// (el cobro original se conserva en el historial).
+  /// Devuelve al cliente lo cobrado de más con un pago de ajuste negativo
+  /// (los cobros originales se conservan). El identificador sale de los
+  /// cobros que causaron el exceso: si dos equipos registran la misma
+  /// devolución sin conexión, escriben el mismo registro y no se duplica.
   void devolverExcedente(String por, Pedido p, FormaPago forma) {
     final e = excedenteDe(p);
     if (e <= 0) return;
+    final ids = pagosDe(p).map((x) => x.id).toList()..sort();
+    final id = 'dev-${p.id}-${_huella(ids.join('|'))}';
+    if (pagos.any((x) => x.id == id)) return;
     pagos.add(
       Pago(
-        id: nuevoId(),
+        id: id,
         pedidoId: p.id,
         monto: -e,
         forma: forma,
@@ -512,42 +517,14 @@ class Negocio {
     );
   }
 
-  /// Pasa lo cobrado de más a otra deuda del mismo cliente.
-  double aplicarExcedente(String por, Pedido desde, Pedido hacia) {
-    final monto = redondear(
-      excedenteDe(desde) < saldoDe(hacia) ? excedenteDe(desde) : saldoDe(hacia),
-    );
-    if (monto <= 0) return 0;
-    final forma = pagosDe(desde).isEmpty
-        ? FormaPago.efectivo
-        : pagosDe(desde).last.forma;
-    pagos.add(
-      Pago(
-        id: nuevoId(),
-        pedidoId: desde.id,
-        monto: -monto,
-        forma: forma,
-        usuarioId: por,
-        fecha: hoy(),
-      ),
-    );
-    pagos.add(
-      Pago(
-        id: nuevoId(),
-        pedidoId: hacia.id,
-        monto: monto,
-        forma: forma,
-        usuarioId: por,
-        fecha: hoy(),
-      ),
-    );
-    _anotar(
-      por,
-      'Cobro de más del pedido #${desde.numero} aplicado al #${hacia.numero}',
-      '',
-      '$monto',
-    );
-    return monto;
+  /// Huella estable (FNV-1a de 32 bits) para identificadores deterministas.
+  static String _huella(String texto) {
+    var h = 0x811c9dc5;
+    for (final c in texto.codeUnits) {
+      h ^= c;
+      h = (h * 0x01000193) & 0xffffffff;
+    }
+    return h.toRadixString(36);
   }
 
   EstadoCobro estadoDe(Pedido p) {
@@ -866,6 +843,17 @@ class Negocio {
       'config' when id == 'ajustes' => ajustes.toJson(),
       _ => null,
     };
+  }
+
+  /// Guarda en el historial el valor que tenía este equipo antes de tomar
+  /// el del servidor en su primera conexión.
+  void anotarRespaldo(String clave, String antes, Map<String, Object?>? ahora) {
+    _anotar(
+      '',
+      'Valor de este equipo reemplazado al conectar: $clave',
+      antes,
+      jsonEncode(ahora),
+    );
   }
 
   /// Quita el usuario semilla de este equipo (cuando la planta ya tiene

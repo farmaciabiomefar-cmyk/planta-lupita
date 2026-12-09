@@ -122,21 +122,6 @@ class _EntregaPageState extends State<EntregaPage> {
     aviso(context, 'Devolución registrada');
   }
 
-  Future<void> _aplicar(Pedido desde, Pedido hacia) async {
-    final store = StoreScope.read(context);
-    if (!await confirmar(
-      context,
-      'Aplicar a otra deuda',
-      'Lo cobrado de más pasa a la deuda del pedido #${hacia.numero}.',
-    )) {
-      return;
-    }
-    if (!mounted) return;
-    var monto = 0.0;
-    store.hacer((n) => monto = n.aplicarExcedente(store.uid, desde, hacia));
-    aviso(context, 'Se aplicaron ${dinero(monto)} al pedido #${hacia.numero}');
-  }
-
   Future<void> _cobrarAnterior(Pedido anterior) async {
     final store = StoreScope.read(context);
     final saldo = store.negocio.saldoDe(anterior);
@@ -283,13 +268,6 @@ class _EntregaPageState extends State<EntregaPage> {
                           onPressed: () => _devolver(p),
                           child: const Text('Devolver al cliente'),
                         ),
-                        if (anteriores.isNotEmpty)
-                          FilledButton.tonal(
-                            onPressed: () => _aplicar(p, anteriores.first),
-                            child: Text(
-                              'Aplicar a la deuda #${anteriores.first.numero}',
-                            ),
-                          ),
                       ],
                     ),
                   ],

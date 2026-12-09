@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:planta_lupita/data/modelos.dart';
 import 'package:planta_lupita/data/negocio.dart';
 import 'package:planta_lupita/data/pendientes.dart';
 
@@ -131,14 +132,19 @@ void main() {
       }
       expect(n.excedenteDe(p1), 30);
       expect(n.pedidosConExcedente(), [p1]);
-      expect(n.aplicarExcedente(d, p1, p2), 30);
+      n.devolverExcedente(d, p1, FormaPago.efectivo);
+      // Otro equipo con el mismo estado registra la misma devolución.
+      final copia = n.pagos.last;
+      n.aplicarRemoto('pagos', copia.id, copia.toJson());
+      n.devolverExcedente(d, p1, FormaPago.efectivo);
       expect(n.excedenteDe(p1), 0);
-      expect(n.saldoDe(p2), 0);
+      expect(n.saldoDe(p1), 0);
       expect(
         n.pagosDe(p1).length,
         3,
-        reason: 'los cobros originales se conservan',
+        reason: 'cobros originales + una sola devolución',
       );
+      expect(n.saldoDe(p2), 30);
     },
   );
 }
