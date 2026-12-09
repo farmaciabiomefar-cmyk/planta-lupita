@@ -141,11 +141,10 @@ class AppStore extends ChangeNotifier {
       actual?.rol == Rol.dueno || actual?.rol == Rol.mantenimiento;
 
   /// Mantenimiento: marca todos los datos para volver a enviarlos completos.
-  void reenviarTodo() {
-    for (final clave in negocio.documentos().keys) {
-      pendientes.marcarCompleto(clave);
-    }
-    _guardarLocal();
+  /// Reintenta ya el envío de los cambios pendientes de este equipo.
+  /// Solo envía campos realmente modificados aquí, para no pisar con datos
+  /// viejos lo que otro equipo cambió mientras este estaba sin conexión.
+  void reintentarEnvio() {
     _sync?.enviar();
     notifyListeners();
   }

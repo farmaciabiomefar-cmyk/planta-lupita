@@ -66,22 +66,16 @@ class _MantenimientoPageState extends State<MantenimientoPage> {
             ),
           ListTile(
             leading: const Icon(Icons.cloud_upload),
-            title: const Text('Reenviar todos los datos de este equipo'),
-            subtitle: const Text(
-              'Útil si un equipo estuvo mucho tiempo sin conexión. '
-              'No borra nada; solo vuelve a subir lo que tiene este equipo.',
+            title: const Text('Reintentar envío ahora'),
+            subtitle: Text(
+              store.porEnviar == 0
+                  ? 'No hay cambios pendientes en este equipo.'
+                  : 'Envía ya los ${store.porEnviar} cambios pendientes de este equipo '
+                        '(solo lo que se modificó aquí; no pisa datos de otros equipos).',
             ),
-            onTap: () async {
-              if (await confirmar(
-                context,
-                'Reenviar todo',
-                '¿Volver a enviar todos los datos de este equipo al servidor?',
-              )) {
-                store.reenviarTodo();
-                if (context.mounted) {
-                  aviso(context, 'Reenvío iniciado');
-                }
-              }
+            onTap: () {
+              store.reintentarEnvio();
+              aviso(context, 'Envío reintentado');
             },
           ),
           ListTile(
