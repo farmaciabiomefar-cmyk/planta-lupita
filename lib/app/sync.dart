@@ -7,29 +7,44 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
 import '../data/negocio.dart';
+import '../data/pendientes.dart';
 import 'firebase_config.dart';
 
 /// Sincroniza los datos entre todos los equipos de la planta con Firestore.
 ///
-/// - Cada cambio se guarda primero en el equipo; Firestore lo envía solo
-///   cuando hay datos móviles o WiFi (persistencia sin conexión).
-/// - Los cambios de otros equipos llegan por escuchas en tiempo real.
-/// - Nada se borra: cada dato es un documento que solo se crea o actualiza.
+/// - Cada acción local marca, campo por campo, qué cambió (`Pendientes`).
+///   Esa lista se guarda en el equipo y sobrevive a reinicios.
+/// - Solo se envían los campos cambiados (escritura con merge), así dos
+///   equipos que cambian campos distintos de un mismo pedido no se pisan.
+/// - Lo que llega de otros equipos se aplica sin tocar los campos locales
+///   que todavía no se enviaron.
+/// - Nada se borra: los documentos solo se crean o actualizan.
 class Sincronizador {
-  Sincronizador(this._negocio, this._alCambiar);
+  Sincronizador({
+    required Negocio Function() negocio,
+    required this.pendientes,
+    required void Function() guardar,
+    required void Function() avisar,
+    required void Function(String id) alQuitarSemilla,
+  }) : _negocio = negocio,
+       _guardar = guardar,
+       _avisar = avisar,
+       _alQuitarSemilla = alQuitarSemilla;
 
-  Negocio Function() _negocio;
-  final void Function({required bool desdeServidor}) _alCambiar;
+  final Negocio Function() _negocio;
+  final Pendientes pendientes;
+  final void Function() _guardar;
+  final void Function() _avisar;
+  final void Function(String id) _alQuitarSemilla;
 
-  final _firmas = <String, String>{};
-  final _pendientes = <String, bool>{};
   final _escuchas = <StreamSubscription<Object?>>[];
+  final _enVuelo = <String, String>{};
   FirebaseFirestore? _db;
 
   bool listo = false;
   String? error;
 
-  int get porEnviar => _pendientes.values.where((v) => v).length;
+  int get porEnviar => pendientes.cantidad;
 
   static Future<bool> iniciarFirebase() async {
     if (!FirebaseConfig.configurado) return false;
@@ -51,10 +66,9 @@ class Sincronizador {
   static bool get equipoConectado =>
       Firebase.apps.isNotEmpty && FirebaseAuth.instance.currentUser != null;
 
-  /// Primera sincronización: si este equipo es nuevo y el servidor ya tiene
-  /// datos, toma los del servidor; luego envía lo local y escucha cambios.
-  Future<void> empezar({required void Function(Negocio) reemplazar}) async {
+  Future<void> empezar() async {
     final db = _db = FirebaseFirestore.instance;
+    final n = _negocio();
     try {
       final servidor = <String, Map<String, dynamic>>{};
       for (final col in Negocio.colecciones) {
@@ -63,24 +77,36 @@ class Sincronizador {
           servidor['$col/${d.id}'] = d.data();
         }
       }
-      if (servidor.isNotEmpty && _negocio().esNuevo) {
-        final n = Negocio();
-        servidor.forEach((k, v) {
-          final p = k.split('/');
-          n.aplicarRemoto(p[0], p[1], v);
-        });
-        if (n.usuarios.isNotEmpty) reemplazar(n);
-      } else {
-        servidor.forEach((k, v) {
-          final p = k.split('/');
-          final local = _negocio().documentos()[k];
-          if (local == null) _negocio().aplicarRemoto(p[0], p[1], v);
-        });
+
+      if (!pendientes.yaSincronizo) {
+        // Primera conexión de este equipo: si la planta ya tiene dueño,
+        // el usuario semilla de este equipo no se comparte.
+        final hayDueno = servidor.entries.any(
+          (e) => e.key.startsWith('usuarios/') && e.value['rol'] == 'dueno',
+        );
+        if (hayDueno) {
+          final quitado = n.quitarSemilla();
+          if (quitado != null) {
+            pendientes.campos.remove('usuarios/$quitado');
+            _alQuitarSemilla(quitado);
+          }
+        }
+        pendientes.yaSincronizo = true;
       }
-      for (final e in servidor.entries) {
-        _firmas[e.key] = _firma(e.value);
+
+      // Lo del servidor se aplica respetando los cambios locales pendientes.
+      servidor.forEach((clave, remoto) {
+        final p = clave.split('/');
+        final unido = pendientes.fusionar(clave, remoto, n.documento(clave));
+        n.aplicarRemoto(p[0], p[1], unido);
+      });
+
+      // Lo que solo existe en este equipo se sube completo.
+      for (final clave in n.documentos().keys) {
+        if (!servidor.containsKey(clave)) pendientes.marcarCompleto(clave);
       }
-      _alCambiar(desdeServidor: true);
+
+      _guardar();
       enviar();
       for (final col in Negocio.colecciones) {
         _escuchas.add(
@@ -92,6 +118,7 @@ class Sincronizador {
       }
       listo = true;
       error = null;
+      _avisar();
     } catch (e) {
       _fallo(e);
     }
@@ -100,40 +127,60 @@ class Sincronizador {
   void _fallo(Object e) {
     error = 'No se pudo sincronizar: $e';
     debugPrint(error);
-    _alCambiar(desdeServidor: true);
+    _avisar();
   }
 
   void _recibir(String col, QuerySnapshot<Map<String, dynamic>> q) {
+    final n = _negocio();
     var cambio = false;
-    for (final d in q.docs) {
-      final clave = '$col/${d.id}';
-      _pendientes[clave] = d.metadata.hasPendingWrites;
-      final datos = d.data();
-      final firma = _firma(datos);
-      if (_firmas[clave] == firma) continue;
-      _firmas[clave] = firma;
+    for (final c in q.docChanges) {
+      final d = c.doc;
       if (d.metadata.hasPendingWrites) continue; // es un cambio propio
-      _negocio().aplicarRemoto(col, d.id, datos);
+      final datos = d.data();
+      if (datos == null) continue;
+      final clave = '$col/${d.id}';
+      final local = n.documento(clave);
+      final unido = pendientes.fusionar(clave, datos, local);
+      if (local != null && _firma(unido) == _firma(local)) continue;
+      n.aplicarRemoto(col, d.id, unido);
       cambio = true;
     }
-    _alCambiar(desdeServidor: cambio);
+    if (cambio) _guardar();
+    _avisar();
   }
 
-  /// Envía los documentos que cambiaron en este equipo.
+  /// Envía los campos pendientes. Al confirmarse en el servidor, se limpian.
   void enviar() {
     final db = _db;
     if (db == null) return;
-    for (final e in _negocio().documentos().entries) {
-      final firma = _firma(e.value);
-      if (_firmas[e.key] == firma) continue;
-      _firmas[e.key] = firma;
-      _pendientes[e.key] = true;
-      final p = e.key.split('/');
-      db.collection(p[0]).doc(p[1]).set(e.value).catchError(_fallo);
+    final n = _negocio();
+    for (final clave in List.of(pendientes.campos.keys)) {
+      final local = n.documento(clave);
+      if (local == null) {
+        pendientes.campos.remove(clave);
+        continue;
+      }
+      final datos = pendientes.porEnviar(clave, local);
+      final firma = _firma(datos);
+      if (_enVuelo[clave] == firma) continue;
+      _enVuelo[clave] = firma;
+      final p = clave.split('/');
+      db
+          .collection(p[0])
+          .doc(p[1])
+          .set(datos, SetOptions(merge: true))
+          .then((_) {
+            if (_enVuelo[clave] == firma) _enVuelo.remove(clave);
+            pendientes.confirmar(clave, datos, _negocio().documento(clave));
+            _guardar();
+            _avisar();
+          })
+          .catchError((Object e) {
+            _enVuelo.remove(clave);
+            _fallo(e);
+          });
     }
   }
-
-  void cambiarNegocio(Negocio Function() n) => _negocio = n;
 
   Future<void> detener() async {
     for (final s in _escuchas) {

@@ -1,9 +1,12 @@
+import 'dart:convert';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/modelos.dart';
 import '../data/negocio.dart';
+import '../data/pendientes.dart';
 import 'firebase_config.dart';
 import 'sync.dart';
 
@@ -55,6 +58,17 @@ class AppStore extends ChangeNotifier {
           'respaldo ($copia) para recuperarlos; avisa al dueño.';
     }
     final store = AppStore._(prefs, n)..avisoCarga = aviso;
+    try {
+      final ps = prefs.getString(_clavePendientes);
+      if (ps != null) {
+        store.pendientes = Pendientes.fromJson(
+          jsonDecode(ps) as Map<String, dynamic>,
+        );
+      }
+    } catch (_) {
+      // Si no se puede leer, todo lo local se volverá a enviar completo.
+      store.pendientes = Pendientes();
+    }
     if (FirebaseConfig.configurado) {
       store.firebaseDisponible = await Sincronizador.iniciarFirebase();
       if (store.firebaseDisponible && Sincronizador.equipoConectado) {
@@ -65,18 +79,17 @@ class AppStore extends ChangeNotifier {
   }
 
   Future<void> _empezarSync() async {
-    final s = Sincronizador(() => negocio, ({required desdeServidor}) {
-      if (desdeServidor) _guardarLocal();
-      notifyListeners();
-    });
-    _sync = s;
-    await s.empezar(
-      reemplazar: (n) {
-        negocio = n;
-        actual = null;
-        _guardarLocal();
+    final s = Sincronizador(
+      negocio: () => negocio,
+      pendientes: pendientes,
+      guardar: _guardarLocal,
+      avisar: notifyListeners,
+      alQuitarSemilla: (id) {
+        if (actual?.id == id) actual = null;
       },
     );
+    _sync = s;
+    await s.empezar();
     notifyListeners();
   }
 
@@ -107,7 +120,15 @@ class AppStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _guardarLocal() => _prefs.setString(_clave, negocio.serializar());
+  static const _clavePendientes = 'planta_lupita_pendientes_v1';
+
+  /// Cambios hechos en este equipo y aún no confirmados por el servidor.
+  Pendientes pendientes = Pendientes();
+
+  void _guardarLocal() {
+    _prefs.setString(_clave, negocio.serializar());
+    _prefs.setString(_clavePendientes, jsonEncode(pendientes.toJson()));
+  }
 
   static const _respaldo = 'planta_lupita_respaldo_';
 
@@ -120,7 +141,9 @@ class AppStore extends ChangeNotifier {
 
   /// Ejecuta un cambio, lo guarda en el teléfono y avisa a las pantallas.
   void hacer(void Function(Negocio n) accion) {
+    final antes = negocio.documentos();
     accion(negocio);
+    pendientes.marcar(antes, negocio.documentos());
     notifyListeners();
     _guardarLocal();
     _sync?.enviar();
