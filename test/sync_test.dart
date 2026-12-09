@@ -105,4 +105,40 @@ void main() {
       'pendientes sobreviven reinicio',
     );
   });
+
+  test(
+    'Cobro doble sin conexión: el exceso se ve y se puede devolver o aplicar',
+    () {
+      final n = Negocio.inicial();
+      final d = n.usuarios.first.id;
+      final c = n.agregarCliente(d, nombre: 'Lupe');
+      final p1 = n.crearPedido(d, clienteId: c.id, pollos: 5);
+      n.repartir(d, p1, pollos: 5, librasPollo: 20, librasMenudencia: 0);
+      n.marcarEntregado(d, p1);
+      final p2 = n.crearPedido(d, clienteId: c.id, pollos: 5);
+      n.repartir(d, p2, pollos: 5, librasPollo: 20, librasMenudencia: 0);
+      n.marcarEntregado(d, p2);
+      // Dos equipos registran el mismo cobro de $30 sin conexión.
+      for (final id in ['a', 'b']) {
+        n.aplicarRemoto('pagos', id, {
+          'id': id,
+          'pedidoId': p1.id,
+          'monto': 30.0,
+          'forma': 'efectivo',
+          'usuarioId': d,
+          'fecha': p1.fecha,
+        });
+      }
+      expect(n.excedenteDe(p1), 30);
+      expect(n.pedidosConExcedente(), [p1]);
+      expect(n.aplicarExcedente(d, p1, p2), 30);
+      expect(n.excedenteDe(p1), 0);
+      expect(n.saldoDe(p2), 0);
+      expect(
+        n.pagosDe(p1).length,
+        3,
+        reason: 'los cobros originales se conservan',
+      );
+    },
+  );
 }

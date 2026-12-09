@@ -476,6 +476,80 @@ class Negocio {
     return s < 0 ? 0 : s;
   }
 
+  /// Dinero cobrado de más en un pedido (por ejemplo, dos repartidores
+  /// cobraron lo mismo sin conexión). Nunca se oculta: se muestra para que
+  /// el dueño lo devuelva o lo aplique a otra deuda.
+  double excedenteDe(Pedido p) {
+    final e = redondear(pagadoDe(p) - p.valor);
+    return e > 0 && p.valor > 0 ? e : 0;
+  }
+
+  /// Pedidos con cobros de más.
+  List<Pedido> pedidosConExcedente() =>
+      pedidos.where((p) => excedenteDe(p) > 0).toList()
+        ..sort((a, b) => a.fecha.compareTo(b.fecha));
+
+  /// Devuelve al cliente lo cobrado de más: se registra un pago negativo
+  /// (el cobro original se conserva en el historial).
+  void devolverExcedente(String por, Pedido p, FormaPago forma) {
+    final e = excedenteDe(p);
+    if (e <= 0) return;
+    pagos.add(
+      Pago(
+        id: nuevoId(),
+        pedidoId: p.id,
+        monto: -e,
+        forma: forma,
+        usuarioId: por,
+        fecha: hoy(),
+      ),
+    );
+    _anotar(
+      por,
+      'Devolución de cobro de más, pedido #${p.numero}',
+      'excedente $e',
+      'devuelto',
+    );
+  }
+
+  /// Pasa lo cobrado de más a otra deuda del mismo cliente.
+  double aplicarExcedente(String por, Pedido desde, Pedido hacia) {
+    final monto = redondear(
+      excedenteDe(desde) < saldoDe(hacia) ? excedenteDe(desde) : saldoDe(hacia),
+    );
+    if (monto <= 0) return 0;
+    final forma = pagosDe(desde).isEmpty
+        ? FormaPago.efectivo
+        : pagosDe(desde).last.forma;
+    pagos.add(
+      Pago(
+        id: nuevoId(),
+        pedidoId: desde.id,
+        monto: -monto,
+        forma: forma,
+        usuarioId: por,
+        fecha: hoy(),
+      ),
+    );
+    pagos.add(
+      Pago(
+        id: nuevoId(),
+        pedidoId: hacia.id,
+        monto: monto,
+        forma: forma,
+        usuarioId: por,
+        fecha: hoy(),
+      ),
+    );
+    _anotar(
+      por,
+      'Cobro de más del pedido #${desde.numero} aplicado al #${hacia.numero}',
+      '',
+      '$monto',
+    );
+    return monto;
+  }
+
   EstadoCobro estadoDe(Pedido p) {
     if (p.valor <= 0) return EstadoCobro.sinValor;
     if (saldoDe(p) == 0) return EstadoCobro.pagado;

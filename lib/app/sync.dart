@@ -124,10 +124,19 @@ class Sincronizador {
     }
   }
 
+  Timer? _reintento;
+
   void _fallo(Object e) {
     error = 'No se pudo sincronizar: $e';
     debugPrint(error);
     _avisar();
+    // Si la conexión inicial falló, se reintenta sola cada 30 segundos.
+    if (!listo && _reintento == null) {
+      _reintento = Timer(const Duration(seconds: 30), () {
+        _reintento = null;
+        if (!listo) empezar();
+      });
+    }
   }
 
   void _recibir(String col, QuerySnapshot<Map<String, dynamic>> q) {
@@ -183,6 +192,7 @@ class Sincronizador {
   }
 
   Future<void> detener() async {
+    _reintento?.cancel();
     for (final s in _escuchas) {
       await s.cancel();
     }
