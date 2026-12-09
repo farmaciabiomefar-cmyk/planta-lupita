@@ -39,6 +39,20 @@ class UsuariosPage extends StatelessWidget {
 
   Future<void> _editar(BuildContext context, Usuario? u) async {
     final store = StoreScope.read(context);
+    final soyMantenimiento = store.negocio.puedeGestionarMantenimiento(
+      store.uid,
+    );
+    if (u?.rol == Rol.mantenimiento && !soyMantenimiento) {
+      aviso(
+        context,
+        'Solo el perfil de mantenimiento puede editar este usuario',
+      );
+      return;
+    }
+    // Solo mantenimiento puede crear o asignar el rol de mantenimiento.
+    final roles = Rol.values
+        .where((r) => r != Rol.mantenimiento || soyMantenimiento)
+        .toList();
     final nombre = TextEditingController(text: u?.nombre ?? '');
     final pin = TextEditingController(text: u?.pin ?? '');
     var rol = u?.rol ?? Rol.repartidor;
@@ -69,7 +83,7 @@ class UsuariosPage extends StatelessWidget {
                   initialValue: rol,
                   decoration: const InputDecoration(labelText: 'Rol'),
                   items: [
-                    for (final r in Rol.values)
+                    for (final r in roles)
                       DropdownMenuItem(value: r, child: Text(r.nombre)),
                   ],
                   onChanged: (v) => set(() => rol = v ?? rol),
@@ -125,8 +139,8 @@ class UsuariosPage extends StatelessWidget {
       aviso(context, 'Escribe un nombre y un PIN de 4 a 6 números');
       return;
     }
-    if (u != null && u.id == store.uid && (rol != Rol.dueno || !activo)) {
-      aviso(context, 'No puedes quitarte el rol de dueño ni desactivarte');
+    if (u != null && u.id == store.uid && (rol != u.rol || !activo)) {
+      aviso(context, 'No puedes cambiar tu propio rol ni desactivarte');
       return;
     }
     final z = rol == Rol.repartidor ? zona : null;

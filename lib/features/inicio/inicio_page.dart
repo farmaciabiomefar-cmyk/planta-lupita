@@ -14,6 +14,7 @@ import '../dueno/precios_page.dart';
 import '../dueno/proveedores_page.dart';
 import '../dueno/reportes_page.dart';
 import '../dueno/usuarios_page.dart';
+import '../mantenimiento/mantenimiento_page.dart';
 import '../repartidor/entregas_page.dart';
 import '../repartidor/resumen_dia_page.dart';
 import '../repartidor/venta_ruta_page.dart';
@@ -94,7 +95,19 @@ final _historial = _Modulo(
   () => const HistorialPage(),
 );
 
+final _mantenimiento = _Modulo(
+  'Mantenimiento',
+  Icons.build,
+  () => const MantenimientoPage(),
+);
+
 List<_Modulo> _modulosDe(Rol rol) => switch (rol) {
+  Rol.mantenimiento => [
+    _mantenimiento,
+    ..._modulosDe(Rol.dueno),
+    _ventaRuta,
+    _resumen,
+  ],
   Rol.dueno => [
     _panel,
     _pedidos,

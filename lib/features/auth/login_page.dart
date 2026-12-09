@@ -105,7 +105,7 @@ class _LoginPageState extends State<LoginPage> {
                   const SizedBox(height: 16),
                   const Text(
                     'Primer ingreso: usuario "Dueño" con PIN 1234. '
-                    'Después cambia el PIN en Usuarios.',
+                    'La app te pedirá cambiarlo al entrar.',
                     textAlign: TextAlign.center,
                   ),
                 ],

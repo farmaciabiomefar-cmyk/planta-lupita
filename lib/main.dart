@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app/store.dart';
+import 'features/auth/cambiar_pin_page.dart';
 import 'features/auth/conectar_page.dart';
 import 'features/auth/login_page.dart';
 import 'features/inicio/inicio_page.dart';
@@ -36,6 +37,17 @@ class _Raiz extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
     if (store.debeConectarse) return const ConectarPage();
-    return store.actual == null ? const LoginPage() : const InicioPage();
+    final u = store.actual;
+    if (u == null || store.debeCambiarPin) {
+      // Cierra pantallas y diálogos abiertos encima (p. ej. Entregas) para
+      // que nadie siga trabajando sin sesión o sin su PIN propio.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) {
+          Navigator.of(context).popUntil((r) => r.isFirst);
+        }
+      });
+      return u == null ? const LoginPage() : const CambiarPinPage();
+    }
+    return const InicioPage();
   }
 }

@@ -84,6 +84,32 @@ class Negocio {
   List<Usuario> get repartidores =>
       usuarios.where((u) => u.activo && u.rol == Rol.repartidor).toList();
 
+  /// PIN que se entrega a usuarios nuevos y que nunca se puede conservar.
+  static const pinInicial = '1234';
+
+  /// El usuario debe poner un PIN propio antes de usar la app.
+  bool debeCambiarPin(Usuario u) => u.pin == pinInicial || u.debeCambiarPin;
+
+  /// Valida un PIN nuevo elegido por la persona. Devuelve el error o null.
+  String? errorPinNuevo(Usuario u, String nuevo) {
+    if (!RegExp(r'^\d{4,6}$').hasMatch(nuevo)) {
+      return 'El PIN debe tener de 4 a 6 números';
+    }
+    if (nuevo == pinInicial) return 'No puedes usar 1234';
+    if (nuevo == u.pin) return 'Debe ser distinto del PIN anterior';
+    return null;
+  }
+
+  /// La persona cambia su propio PIN (el valor no se guarda en el historial).
+  void cambiarMiPin(Usuario u, String nuevo) {
+    final error = errorPinNuevo(u, nuevo);
+    if (error != null) throw ArgumentError(error);
+    u
+      ..pin = nuevo
+      ..debeCambiarPin = false;
+    _anotar(u.id, 'PIN cambiado por ${u.nombre}');
+  }
+
   Usuario? login(String usuarioId, String pin) {
     final u = usuario(usuarioId);
     if (u == null || !u.activo || u.pin != pin) return null;
@@ -106,6 +132,20 @@ class Negocio {
 
   // ---------------------------------------------------------- administración
 
+  /// Hay al menos un perfil de Mantenimiento activo.
+  bool get hayMantenimiento =>
+      usuarios.any((u) => u.rol == Rol.mantenimiento && u.activo);
+
+  /// Solo Mantenimiento crea, asigna o edita ese rol. Excepción controlada:
+  /// mientras no exista ningún Mantenimiento activo, el dueño puede dar de
+  /// alta el primero (instalación nueva o datos anteriores a este rol).
+  bool puedeGestionarMantenimiento(String por) {
+    final quien = usuario(por);
+    if (quien == null || !quien.activo) return false;
+    if (quien.rol == Rol.mantenimiento) return true;
+    return quien.rol == Rol.dueno && !hayMantenimiento;
+  }
+
   Usuario agregarUsuario(
     String por, {
     required String nombre,
@@ -113,12 +153,17 @@ class Negocio {
     required String pin,
     Zona? zona,
   }) {
+    if (rol == Rol.mantenimiento && !puedeGestionarMantenimiento(por)) {
+      throw StateError('Solo Mantenimiento puede crear ese perfil');
+    }
     final u = Usuario(
       id: nuevoId(),
       nombre: nombre.trim(),
       rol: rol,
       pin: pin,
       zona: zona,
+      // Un PIN puesto por otra persona es temporal.
+      debeCambiarPin: true,
     );
     usuarios.add(u);
     _anotar(por, 'Usuario creado: ${u.nombre} (${rol.nombre})');
@@ -134,6 +179,11 @@ class Negocio {
     Zona? zona,
     required bool activo,
   }) {
+    if ((u.rol == Rol.mantenimiento || rol == Rol.mantenimiento) &&
+        u.id != por &&
+        !puedeGestionarMantenimiento(por)) {
+      throw StateError('Solo Mantenimiento puede editar ese perfil');
+    }
     _anotar(
       por,
       'Usuario editado: ${u.nombre}',
@@ -143,6 +193,7 @@ class Negocio {
     u
       ..nombre = nombre.trim()
       ..rol = rol
+      ..debeCambiarPin = u.pin != pin && u.id != por ? true : u.debeCambiarPin
       ..pin = pin
       ..zona = zona
       ..activo = activo;
@@ -446,6 +497,37 @@ class Negocio {
       p.precioMenudencia = precios.menudencia;
     }
     _anotar(por, 'Reparto pedido #${p.numero}', antes, resumen());
+  }
+
+  /// Corrección de mantenimiento de un pedido (incluso ya entregado).
+  /// Queda en el historial con todos los valores anteriores y nuevos.
+  void corregirPedido(
+    String por,
+    Pedido p, {
+    required int pollos,
+    required double librasPollo,
+    required double librasMenudencia,
+    required double precioPollo,
+    required double precioMenudencia,
+    required String motivo,
+  }) {
+    String resumen() =>
+        '${p.pollos} pollos, ${p.librasPollo} lb a \$${p.precioPollo}/lb, '
+        'menudencia ${p.librasMenudencia} lb a \$${p.precioMenudencia}/lb, '
+        'valor \$${p.valor}';
+    final antes = resumen();
+    p
+      ..pollos = pollos
+      ..librasPollo = redondear(librasPollo)
+      ..librasMenudencia = redondear(librasMenudencia)
+      ..precioPollo = precioPollo
+      ..precioMenudencia = precioMenudencia;
+    _anotar(
+      por,
+      'Corrección de mantenimiento pedido #${p.numero}: $motivo',
+      antes,
+      resumen(),
+    );
   }
 
   /// El repartidor corrige el peso en la entrega: se guarda el peso original.

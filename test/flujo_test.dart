@@ -30,6 +30,11 @@ Future<void> _tocar(WidgetTester t, String texto) async {
   await t.pumpAndSettle();
 }
 
+/// Usuario que ya eligió su PIN propio (si no, la app no deja trabajar).
+Usuario? _listo(Usuario? u) => u
+  ?..pin = '5821'
+  ..debeCambiarPin = false;
+
 void main() {
   testWidgets('El dueño entra con su PIN y ve su menú', (t) async {
     SharedPreferences.setMockInitialValues({});
@@ -47,7 +52,35 @@ void main() {
     await _tocar(t, 'Entrar');
 
     expect(store.actual?.rol, Rol.dueno);
+    // Primer ingreso con 1234: debe cambiar el PIN antes de seguir.
+    expect(find.text('Hola Dueño: cambia tu PIN'), findsOneWidget);
+    await _escribir(t, 'PIN nuevo', '1234');
+    await _escribir(t, 'Repite el PIN nuevo', '1234');
+    await _tocar(t, 'Guardar PIN');
+    expect(find.text('No puedes usar 1234'), findsOneWidget);
+    await _escribir(t, 'PIN nuevo', '5821');
+    await _escribir(t, 'Repite el PIN nuevo', '5821');
+    await _tocar(t, 'Guardar PIN');
+    expect(store.actual!.pin, '5821');
+    expect(store.negocio.debeCambiarPin(store.actual!), isFalse);
     expect(find.text('Panel del día'), findsOneWidget);
+
+    // Otro equipo restablece su PIN mientras tiene una pantalla abierta:
+    // la pantalla se cierra y ninguna acción se registra hasta cambiarlo.
+    Navigator.of(t.element(find.text('Panel del día'))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const Scaffold(body: Text('Pantalla abierta')),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('Pantalla abierta'), findsOneWidget);
+    store.hacer((n) => n.usuario(store.uid)!.debeCambiarPin = true);
+    await t.pumpAndSettle();
+    expect(find.text('Pantalla abierta'), findsNothing);
+    expect(find.text('Hola Dueño: cambia tu PIN'), findsOneWidget);
+    final clientes = store.negocio.clientes.length;
+    store.hacer((n) => n.agregarCliente(store.uid, nombre: 'No debe entrar'));
+    expect(store.negocio.clientes.length, clientes);
   });
 
   testWidgets('PIN incorrecto no deja entrar', (t) async {
@@ -92,7 +125,7 @@ void main() {
       'planta_lupita_datos_v1': n.serializar(),
     });
     final store = await AppStore.cargar();
-    store.actual = store.negocio.usuarios.first;
+    store.actual = _listo(store.negocio.usuarios.first);
 
     // Distribuidor: 24 lb fuera de Guayzimi a $1.55 = $37.20
     await t.pumpWidget(_envolver(store, RepartoPage(pedidoId: p.id)));
@@ -105,7 +138,7 @@ void main() {
     expect(guardado.valor, 37.2);
 
     // Repartidor: el cliente paga $40, vuelto $2.80
-    store.actual = store.negocio.usuario(rep.id);
+    store.actual = _listo(store.negocio.usuario(rep.id));
     await t.pumpWidget(_envolver(store, EntregaPage(pedidoId: p.id)));
     await t.pumpAndSettle();
     await _escribir(t, 'Monto que entrega el cliente', '40');
@@ -129,7 +162,7 @@ void main() {
       'planta_lupita_datos_v1': n.serializar(),
     });
     final store = await AppStore.cargar();
-    store.actual = store.negocio.usuarios.first;
+    store.actual = _listo(store.negocio.usuarios.first);
 
     await t.pumpWidget(_envolver(store, EntregaPage(pedidoId: p.id)));
     await t.pumpAndSettle();
@@ -158,7 +191,7 @@ void main() {
       'planta_lupita_datos_v1': n.serializar(),
     });
     final store = await AppStore.cargar();
-    store.actual = store.negocio.usuarios.first;
+    store.actual = _listo(store.negocio.usuarios.first);
 
     await t.pumpWidget(_envolver(store, EntregaPage(pedidoId: p.id)));
     await t.pumpAndSettle();
