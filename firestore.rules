@@ -1,0 +1,18 @@
+rules_version = '2';
+// Solo la cuenta de la planta (los equipos conectados) puede leer y escribir.
+// Nada se borra: no se permiten eliminaciones.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function esPlanta() {
+      return request.auth != null
+        && request.auth.token.email == 'CORREO_DE_LA_PLANTA';
+    }
+    match /{coleccion}/{id} {
+      allow read: if esPlanta();
+      allow create, update: if esPlanta() && coleccion in
+        ['usuarios', 'clientes', 'proveedores', 'movimientos',
+         'pedidos', 'pagos', 'historial', 'config'];
+      allow delete: if false;
+    }
+  }
+}

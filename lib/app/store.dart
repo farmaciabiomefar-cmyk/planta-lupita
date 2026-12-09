@@ -1,12 +1,15 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/modelos.dart';
 import '../data/negocio.dart';
+import 'firebase_config.dart';
+import 'sync.dart';
 
-/// Estado de la app. Guarda todo en el teléfono al instante (funciona sin
-/// internet). La sincronización con el servidor se conecta en la etapa
-/// de Firebase; mientras tanto la app trabaja en "modo local".
+/// Estado de la app. Guarda todo en el equipo al instante (funciona sin
+/// internet) y, si el equipo está conectado a la cuenta de la planta,
+/// sincroniza con los demás equipos por Firebase.
 class AppStore extends ChangeNotifier {
   AppStore._(this._prefs, this.negocio);
 
@@ -16,11 +19,23 @@ class AppStore extends ChangeNotifier {
   Negocio negocio;
   Usuario? actual;
 
-  /// Cambios guardados en este equipo que aún no se enviaron al servidor.
-  int porEnviar = 0;
+  Sincronizador? _sync;
 
-  /// Falso hasta que se configure el servidor (Firebase).
-  bool get servidorConfigurado => false;
+  /// Verdadero si la app tiene los datos del proyecto de Firebase.
+  bool firebaseDisponible = false;
+
+  /// Cambios guardados en este equipo que aún no se enviaron al servidor.
+  int get porEnviar => _sync?.porEnviar ?? 0;
+
+  /// Verdadero si este equipo sincroniza con los demás.
+  bool get servidorConfigurado => _sync != null;
+
+  String? get errorSync => _sync?.error;
+
+  /// El equipo debe conectarse a la cuenta de la planta antes de usarse.
+  bool get debeConectarse =>
+      firebaseDisponible && _sync == null && !_modoLocalElegido;
+  bool _modoLocalElegido = false;
 
   static Future<AppStore> cargar() async {
     final prefs = await SharedPreferences.getInstance();
@@ -39,8 +54,60 @@ class AppStore extends ChangeNotifier {
           'No se pudieron leer los datos guardados. Se guardó una copia de '
           'respaldo ($copia) para recuperarlos; avisa al dueño.';
     }
-    return AppStore._(prefs, n)..avisoCarga = aviso;
+    final store = AppStore._(prefs, n)..avisoCarga = aviso;
+    if (FirebaseConfig.configurado) {
+      store.firebaseDisponible = await Sincronizador.iniciarFirebase();
+      if (store.firebaseDisponible && Sincronizador.equipoConectado) {
+        await store._empezarSync();
+      }
+    }
+    return store;
   }
+
+  Future<void> _empezarSync() async {
+    final s = Sincronizador(() => negocio, ({required desdeServidor}) {
+      if (desdeServidor) _guardarLocal();
+      notifyListeners();
+    });
+    _sync = s;
+    await s.empezar(
+      reemplazar: (n) {
+        negocio = n;
+        actual = null;
+        _guardarLocal();
+      },
+    );
+    notifyListeners();
+  }
+
+  /// Conecta este equipo a la cuenta de la planta. Devuelve un error o null.
+  Future<String?> conectarEquipo(String correo, String clave) async {
+    try {
+      await FirebaseAuth.instance.signInWithEmailAndPassword(
+        email: correo.trim(),
+        password: clave,
+      );
+    } on FirebaseAuthException catch (e) {
+      return switch (e.code) {
+        'invalid-credential' ||
+        'wrong-password' ||
+        'user-not-found' => 'Correo o clave incorrectos',
+        'network-request-failed' =>
+          'Sin internet. Conecta el equipo una vez con datos o WiFi.',
+        _ => 'No se pudo conectar (${e.code})',
+      };
+    }
+    await _empezarSync();
+    return errorSync;
+  }
+
+  /// Usar este equipo sin sincronizar (por ejemplo, para probar).
+  void usarModoLocal() {
+    _modoLocalElegido = true;
+    notifyListeners();
+  }
+
+  void _guardarLocal() => _prefs.setString(_clave, negocio.serializar());
 
   static const _respaldo = 'planta_lupita_respaldo_';
 
@@ -54,9 +121,9 @@ class AppStore extends ChangeNotifier {
   /// Ejecuta un cambio, lo guarda en el teléfono y avisa a las pantallas.
   void hacer(void Function(Negocio n) accion) {
     accion(negocio);
-    porEnviar++;
     notifyListeners();
-    _prefs.setString(_clave, negocio.serializar());
+    _guardarLocal();
+    _sync?.enviar();
   }
 
   bool entrar(String usuarioId, String pin) {

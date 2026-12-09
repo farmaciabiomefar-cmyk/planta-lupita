@@ -673,6 +673,77 @@ class Negocio {
 
   String serializar() => jsonEncode(toJson());
 
+  // ----------------------------------------------------------- sincronizar
+
+  /// Colecciones que se sincronizan entre equipos (una por tipo de dato).
+  static const colecciones = [
+    'usuarios',
+    'clientes',
+    'proveedores',
+    'movimientos',
+    'pedidos',
+    'pagos',
+    'historial',
+    'config',
+  ];
+
+  /// Todos los datos como documentos "colección/id" → contenido.
+  Map<String, Map<String, Object?>> documentos() => {
+    for (final x in usuarios) 'usuarios/${x.id}': x.toJson(),
+    for (final x in clientes) 'clientes/${x.id}': x.toJson(),
+    for (final x in proveedores) 'proveedores/${x.id}': x.toJson(),
+    for (final x in movimientos) 'movimientos/${x.id}': x.toJson(),
+    for (final x in pedidos) 'pedidos/${x.id}': x.toJson(),
+    for (final x in pagos) 'pagos/${x.id}': x.toJson(),
+    for (final x in historial) 'historial/${x.id}': x.toJson(),
+    'config/precios': precios.toJson(),
+    'config/ajustes': ajustes.toJson(),
+  };
+
+  /// Aplica un documento que llegó de otro equipo.
+  void aplicarRemoto(String coleccion, String id, Map<String, dynamic> j) {
+    void poner<T>(List<T> lista, T x, String Function(T) clave) {
+      final i = lista.indexWhere((e) => clave(e) == id);
+      if (i >= 0) {
+        lista[i] = x;
+      } else {
+        lista.add(x);
+      }
+    }
+
+    switch (coleccion) {
+      case 'usuarios':
+        poner(usuarios, Usuario.fromJson(j), (x) => x.id);
+      case 'clientes':
+        poner(clientes, Cliente.fromJson(j), (x) => x.id);
+      case 'proveedores':
+        poner(proveedores, Proveedor.fromJson(j), (x) => x.id);
+      case 'movimientos':
+        poner(movimientos, Movimiento.fromJson(j), (x) => x.id);
+      case 'pedidos':
+        final p = Pedido.fromJson(j);
+        poner(pedidos, p, (x) => x.id);
+        if (p.numero > ultimoNumero) ultimoNumero = p.numero;
+      case 'pagos':
+        poner(pagos, Pago.fromJson(j), (x) => x.id);
+      case 'historial':
+        poner(historial, Cambio.fromJson(j), (x) => x.id);
+      case 'config':
+        if (id == 'precios') precios = Precios.fromJson(j);
+        if (id == 'ajustes') ajustes = Ajustes.fromJson(j);
+    }
+  }
+
+  /// Verdadero si este equipo solo tiene los datos iniciales (sin uso real).
+  bool get esNuevo =>
+      usuarios.length == 1 &&
+      usuarios.first.pin == '1234' &&
+      clientes.isEmpty &&
+      proveedores.isEmpty &&
+      movimientos.isEmpty &&
+      pedidos.isEmpty &&
+      pagos.isEmpty;
+
   factory Negocio.desdeJson(String texto) {
     final j = jsonDecode(texto) as Map<String, dynamic>;
     List<Map<String, dynamic>> lista(String k) =>
