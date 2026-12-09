@@ -16,6 +16,8 @@ class _PreciosPageState extends State<PreciosPage> {
   late final TextEditingController _fuera;
   late final TextEditingController _men;
   bool _listo = false;
+  // Valores al abrir: solo se guardan los campos que la persona cambió.
+  final _inicio = <String, String>{};
 
   @override
   void didChangeDependencies() {
@@ -25,6 +27,9 @@ class _PreciosPageState extends State<PreciosPage> {
     _gz = TextEditingController(text: p.polloGuayzimi.toStringAsFixed(2));
     _fuera = TextEditingController(text: p.polloFuera.toStringAsFixed(2));
     _men = TextEditingController(text: p.menudencia.toStringAsFixed(2));
+    _inicio['gz'] = _gz.text;
+    _inicio['fu'] = _fuera.text;
+    _inicio['me'] = _men.text;
     _listo = true;
   }
 
@@ -50,12 +55,13 @@ class _PreciosPageState extends State<PreciosPage> {
       return;
     }
     final store = StoreScope.read(context);
+    final actual = store.negocio.precios;
     store.hacer(
       (n) => n.cambiarPrecios(
         store.uid,
-        polloGuayzimi: gz,
-        polloFuera: fu,
-        menudencia: me,
+        polloGuayzimi: _gz.text == _inicio['gz'] ? actual.polloGuayzimi : gz,
+        polloFuera: _fuera.text == _inicio['fu'] ? actual.polloFuera : fu,
+        menudencia: _men.text == _inicio['me'] ? actual.menudencia : me,
       ),
     );
     aviso(

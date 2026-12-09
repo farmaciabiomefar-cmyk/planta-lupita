@@ -23,6 +23,8 @@ class _RepartoPageState extends State<RepartoPage> {
   late final TextEditingController _menudencia;
   String? _repartidorId;
   bool _listo = false;
+  // Valores al abrir: solo se guardan los campos que la persona cambió.
+  final _inicio = <String, String?>{};
 
   @override
   void didChangeDependencies() {
@@ -37,6 +39,10 @@ class _RepartoPageState extends State<RepartoPage> {
       text: p.librasMenudencia > 0 ? '${p.librasMenudencia}' : '',
     );
     _repartidorId = p.repartidorId;
+    _inicio['pollos'] = _pollos.text;
+    _inicio['libras'] = _libras.text;
+    _inicio['menudencia'] = _menudencia.text;
+    _inicio['repartidor'] = _repartidorId;
     _listo = true;
   }
 
@@ -70,12 +76,21 @@ class _RepartoPageState extends State<RepartoPage> {
       (n) => n.repartir(
         store.uid,
         p,
-        pollos: q,
-        librasPollo: libras,
-        librasMenudencia: men,
-        repartidorId: _repartidorId,
+        pollos: _pollos.text == _inicio['pollos'] ? p.pollos : q,
+        librasPollo: _libras.text == _inicio['libras'] ? p.librasPollo : libras,
+        librasMenudencia: _menudencia.text == _inicio['menudencia']
+            ? p.librasMenudencia
+            : men,
+        repartidorId: _repartidorId == _inicio['repartidor']
+            ? p.repartidorId
+            : _repartidorId,
       ),
     );
+    // Lo guardado pasa a ser el nuevo punto de partida del formulario.
+    _inicio['pollos'] = _pollos.text;
+    _inicio['libras'] = _libras.text;
+    _inicio['menudencia'] = _menudencia.text;
+    _inicio['repartidor'] = _repartidorId;
     aviso(context, 'Pedido #${p.numero} guardado');
     return true;
   }
