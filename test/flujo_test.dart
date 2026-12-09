@@ -30,6 +30,11 @@ Future<void> _tocar(WidgetTester t, String texto) async {
   await t.pumpAndSettle();
 }
 
+/// Usuario que ya eligió su PIN propio (si no, la app no deja trabajar).
+Usuario? _listo(Usuario? u) => u
+  ?..pin = '5821'
+  ..debeCambiarPin = false;
+
 void main() {
   testWidgets('El dueño entra con su PIN y ve su menú', (t) async {
     SharedPreferences.setMockInitialValues({});
@@ -120,7 +125,7 @@ void main() {
       'planta_lupita_datos_v1': n.serializar(),
     });
     final store = await AppStore.cargar();
-    store.actual = store.negocio.usuarios.first;
+    store.actual = _listo(store.negocio.usuarios.first);
 
     // Distribuidor: 24 lb fuera de Guayzimi a $1.55 = $37.20
     await t.pumpWidget(_envolver(store, RepartoPage(pedidoId: p.id)));
@@ -133,7 +138,7 @@ void main() {
     expect(guardado.valor, 37.2);
 
     // Repartidor: el cliente paga $40, vuelto $2.80
-    store.actual = store.negocio.usuario(rep.id);
+    store.actual = _listo(store.negocio.usuario(rep.id));
     await t.pumpWidget(_envolver(store, EntregaPage(pedidoId: p.id)));
     await t.pumpAndSettle();
     await _escribir(t, 'Monto que entrega el cliente', '40');
@@ -157,7 +162,7 @@ void main() {
       'planta_lupita_datos_v1': n.serializar(),
     });
     final store = await AppStore.cargar();
-    store.actual = store.negocio.usuarios.first;
+    store.actual = _listo(store.negocio.usuarios.first);
 
     await t.pumpWidget(_envolver(store, EntregaPage(pedidoId: p.id)));
     await t.pumpAndSettle();
@@ -186,7 +191,7 @@ void main() {
       'planta_lupita_datos_v1': n.serializar(),
     });
     final store = await AppStore.cargar();
-    store.actual = store.negocio.usuarios.first;
+    store.actual = _listo(store.negocio.usuarios.first);
 
     await t.pumpWidget(_envolver(store, EntregaPage(pedidoId: p.id)));
     await t.pumpAndSettle();
