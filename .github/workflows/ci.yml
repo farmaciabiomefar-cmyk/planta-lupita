@@ -108,3 +108,28 @@ jobs:
         with:
           name: planta-lupita-macos
           path: build/macos/Build/Products/Release/
+
+  publicar_web:
+    name: Publicar web (Firebase Hosting)
+    needs: web
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: planta-lupita-web
+          path: build/web
+      - name: Revisar credencial de publicación
+        id: cred
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -n "$SA" ]; then echo "hay=si" >> "$GITHUB_OUTPUT"; else echo "Falta el secreto FIREBASE_SERVICE_ACCOUNT: no se publica."; fi
+      - if: steps.cred.outputs.hay == 'si'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          channelId: live
+          projectId: planta-lupita-c471e

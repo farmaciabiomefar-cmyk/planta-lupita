@@ -5,7 +5,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function esPlanta() {
       return request.auth != null
-        && request.auth.token.email == 'CORREO_DE_LA_PLANTA';
+        && request.auth.token.email == 'centrolupita05@gmail.com';
     }
     match /{coleccion}/{id} {
       allow read: if esPlanta();

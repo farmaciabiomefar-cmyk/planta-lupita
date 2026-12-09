@@ -11,6 +11,11 @@ for f in android/app/build.gradle.kts android/app/build.gradle; do
     perl -pi -e 's/minSdk( = |Version )flutter\.minSdkVersion/minSdk${1}23/' "$f"
   fi
 done
+# Android: el lint de la compilación final falla con el plugin de Firebase
+# (error interno de la herramienta); se omite solo ese chequeo.
+if [ -f android/app/build.gradle.kts ] && ! grep -q checkReleaseBuilds android/app/build.gradle.kts; then
+  perl -0pi -e 's/\nandroid \{/\nandroid {\n    lint {\n        checkReleaseBuilds = false\n    }/' android/app/build.gradle.kts
+fi
 # macOS: permiso de red para conectarse a Firebase.
 for f in macos/Runner/Release.entitlements macos/Runner/DebugProfile.entitlements; do
   if [ -f "$f" ] && ! grep -q network.client "$f"; then
