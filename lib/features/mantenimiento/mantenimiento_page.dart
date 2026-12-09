@@ -63,7 +63,9 @@ class MantenimientoPage extends StatelessWidget {
                 '¿Volver a enviar todos los datos de este equipo al servidor?',
               )) {
                 store.reenviarTodo();
-                if (context.mounted) aviso(context, 'Reenvío iniciado');
+                if (context.mounted) {
+                  aviso(context, 'Reenvío iniciado');
+                }
               }
             },
           ),
@@ -113,8 +115,9 @@ class MantenimientoPage extends StatelessWidget {
                               activo: u.activo,
                             ),
                           );
-                          if (context.mounted)
+                          if (context.mounted) {
                             aviso(context, 'PIN restablecido');
+                          }
                         }
                       },
                       child: const Text('Restablecer PIN'),
