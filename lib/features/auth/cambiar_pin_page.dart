@@ -37,7 +37,7 @@ class _CambiarPinPageState extends State<CambiarPinPage> {
       aviso(context, 'Los dos PIN no coinciden');
       return;
     }
-    store.hacer((n) => n.cambiarMiPin(u, _nuevo.text));
+    store.cambiarMiPin(_nuevo.text);
     aviso(context, 'PIN cambiado. ¡Bienvenido!');
   }
 

@@ -9,14 +9,29 @@ import '../../data/modelos.dart';
 /// Herramientas del perfil de mantenimiento: estado de la sincronización,
 /// respaldo de datos, restablecer PIN y corregir pedidos ya entregados.
 /// Toda corrección queda en el historial.
-class MantenimientoPage extends StatelessWidget {
+class MantenimientoPage extends StatefulWidget {
   const MantenimientoPage({super.key});
+
+  @override
+  State<MantenimientoPage> createState() => _MantenimientoPageState();
+}
+
+class _MantenimientoPageState extends State<MantenimientoPage> {
+  static const _porPagina = 50;
+  var _buscar = '';
+  var _mostrar = _porPagina;
 
   @override
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
     final n = store.negocio;
     final cs = Theme.of(context).colorScheme;
+    final encontrados = n.pedidos.reversed.where((p) {
+      if (_buscar.isEmpty) return true;
+      final num = _buscar.startsWith('#') ? _buscar.substring(1) : _buscar;
+      return '${p.numero}' == num ||
+          n.nombreCliente(p.clienteId).toLowerCase().contains(_buscar);
+    }).toList();
     return Scaffold(
       appBar: AppBar(title: const Text('Mantenimiento')),
       body: ListView(
@@ -124,7 +139,17 @@ class MantenimientoPage extends StatelessWidget {
                     ),
             ),
           const Titulo('Corregir pedidos (incluso entregados)'),
-          for (final p in n.pedidos.reversed.take(60))
+          TextField(
+            decoration: const InputDecoration(
+              prefixIcon: Icon(Icons.search),
+              labelText: 'Buscar por número de pedido o cliente',
+            ),
+            onChanged: (t) => setState(() {
+              _buscar = t.trim().toLowerCase();
+              _mostrar = _porPagina;
+            }),
+          ),
+          for (final p in encontrados.take(_mostrar))
             ListTile(
               dense: true,
               title: Text(
@@ -137,6 +162,14 @@ class MantenimientoPage extends StatelessWidget {
               trailing: const Icon(Icons.edit),
               onTap: () => _corregir(context, p),
             ),
+          if (encontrados.length > _mostrar)
+            TextButton(
+              onPressed: () => setState(() => _mostrar += _porPagina),
+              child: Text(
+                'Mostrar más (${encontrados.length - _mostrar} restantes)',
+              ),
+            ),
+          if (encontrados.isEmpty) const Vacio('Ningún pedido coincide'),
         ],
       ),
     );

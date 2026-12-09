@@ -226,4 +226,74 @@ void main() {
     expect(n.historial.last.que, contains('error de balanza'));
     expect(n.historial.last.antes, contains('20.0 lb'));
   });
+
+  test(
+    'Solo Mantenimiento gestiona ese rol; el dueño solo crea el primero',
+    () {
+      final n = Negocio.inicial();
+      final d = n.usuarios.first.id;
+      final carg = n.agregarUsuario(
+        d,
+        nombre: 'Cargador',
+        rol: Rol.cargador,
+        pin: '1234',
+      );
+      expect(
+        () => n.agregarUsuario(
+          carg.id,
+          nombre: 'X',
+          rol: Rol.mantenimiento,
+          pin: '1234',
+        ),
+        throwsStateError,
+      );
+      final m = n.agregarUsuario(
+        d,
+        nombre: 'Mant',
+        rol: Rol.mantenimiento,
+        pin: '1234',
+      );
+      final historial = n.historial.length;
+      expect(
+        () => n.agregarUsuario(
+          d,
+          nombre: 'Otro',
+          rol: Rol.mantenimiento,
+          pin: '1234',
+        ),
+        throwsStateError,
+      );
+      expect(
+        () => n.editarUsuario(
+          d,
+          m,
+          nombre: 'Mant',
+          rol: Rol.cargador,
+          pin: '1234',
+          activo: false,
+        ),
+        throwsStateError,
+      );
+      expect(
+        () => n.editarUsuario(
+          d,
+          carg,
+          nombre: 'Cargador',
+          rol: Rol.mantenimiento,
+          pin: '1234',
+          activo: true,
+        ),
+        throwsStateError,
+      );
+      expect(n.historial.length, historial);
+      expect(m.activo, isTrue);
+      final m2 = n.agregarUsuario(
+        m.id,
+        nombre: 'Mant 2',
+        rol: Rol.mantenimiento,
+        pin: '1234',
+      );
+      expect(m2.rol, Rol.mantenimiento);
+    },
+  );
 }

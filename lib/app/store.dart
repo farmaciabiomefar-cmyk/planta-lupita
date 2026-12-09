@@ -151,7 +151,27 @@ class AppStore extends ChangeNotifier {
   }
 
   /// Ejecuta un cambio, lo guarda en el teléfono y avisa a las pantallas.
+  /// El usuario activo tiene que elegir su PIN antes de seguir trabajando.
+  bool get debeCambiarPin {
+    final u = actual;
+    return u != null && negocio.debeCambiarPin(u);
+  }
+
+  /// Única acción permitida mientras [debeCambiarPin].
+  void cambiarMiPin(String nuevo) {
+    final u = actual;
+    if (u == null) return;
+    _aplicar((n) => n.cambiarMiPin(u, nuevo));
+  }
+
   void hacer(void Function(Negocio n) accion) {
+    // Si otro equipo restableció el PIN, ninguna pantalla abierta puede
+    // seguir registrando cambios hasta elegir uno nuevo.
+    if (debeCambiarPin) return;
+    _aplicar(accion);
+  }
+
+  void _aplicar(void Function(Negocio n) accion) {
     final antes = negocio.documentos();
     accion(negocio);
     pendientes.marcar(antes, negocio.documentos());

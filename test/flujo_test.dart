@@ -59,6 +59,23 @@ void main() {
     expect(store.actual!.pin, '5821');
     expect(store.negocio.debeCambiarPin(store.actual!), isFalse);
     expect(find.text('Panel del día'), findsOneWidget);
+
+    // Otro equipo restablece su PIN mientras tiene una pantalla abierta:
+    // la pantalla se cierra y ninguna acción se registra hasta cambiarlo.
+    Navigator.of(t.element(find.text('Panel del día'))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const Scaffold(body: Text('Pantalla abierta')),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('Pantalla abierta'), findsOneWidget);
+    store.hacer((n) => n.usuario(store.uid)!.debeCambiarPin = true);
+    await t.pumpAndSettle();
+    expect(find.text('Pantalla abierta'), findsNothing);
+    expect(find.text('Hola Dueño: cambia tu PIN'), findsOneWidget);
+    final clientes = store.negocio.clientes.length;
+    store.hacer((n) => n.agregarCliente(store.uid, nombre: 'No debe entrar'));
+    expect(store.negocio.clientes.length, clientes);
   });
 
   testWidgets('PIN incorrecto no deja entrar', (t) async {

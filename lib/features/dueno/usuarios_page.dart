@@ -39,7 +39,9 @@ class UsuariosPage extends StatelessWidget {
 
   Future<void> _editar(BuildContext context, Usuario? u) async {
     final store = StoreScope.read(context);
-    final soyMantenimiento = store.actual?.rol == Rol.mantenimiento;
+    final soyMantenimiento = store.negocio.puedeGestionarMantenimiento(
+      store.uid,
+    );
     if (u?.rol == Rol.mantenimiento && !soyMantenimiento) {
       aviso(
         context,

@@ -132,6 +132,20 @@ class Negocio {
 
   // ---------------------------------------------------------- administración
 
+  /// Hay al menos un perfil de Mantenimiento activo.
+  bool get hayMantenimiento =>
+      usuarios.any((u) => u.rol == Rol.mantenimiento && u.activo);
+
+  /// Solo Mantenimiento crea, asigna o edita ese rol. Excepción controlada:
+  /// mientras no exista ningún Mantenimiento activo, el dueño puede dar de
+  /// alta el primero (instalación nueva o datos anteriores a este rol).
+  bool puedeGestionarMantenimiento(String por) {
+    final quien = usuario(por);
+    if (quien == null || !quien.activo) return false;
+    if (quien.rol == Rol.mantenimiento) return true;
+    return quien.rol == Rol.dueno && !hayMantenimiento;
+  }
+
   Usuario agregarUsuario(
     String por, {
     required String nombre,
@@ -139,6 +153,9 @@ class Negocio {
     required String pin,
     Zona? zona,
   }) {
+    if (rol == Rol.mantenimiento && !puedeGestionarMantenimiento(por)) {
+      throw StateError('Solo Mantenimiento puede crear ese perfil');
+    }
     final u = Usuario(
       id: nuevoId(),
       nombre: nombre.trim(),
@@ -162,6 +179,11 @@ class Negocio {
     Zona? zona,
     required bool activo,
   }) {
+    if ((u.rol == Rol.mantenimiento || rol == Rol.mantenimiento) &&
+        u.id != por &&
+        !puedeGestionarMantenimiento(por)) {
+      throw StateError('Solo Mantenimiento puede editar ese perfil');
+    }
     _anotar(
       por,
       'Usuario editado: ${u.nombre}',
