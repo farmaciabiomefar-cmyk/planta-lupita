@@ -47,6 +47,7 @@ class ProveedoresPage extends StatelessWidget {
   Future<void> _editar(BuildContext context, Proveedor? p) async {
     final nombre = TextEditingController(text: p?.nombre ?? '');
     final telefono = TextEditingController(text: p?.telefono ?? '');
+    final ini = {'nombre': nombre.text, 'telefono': telefono.text};
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
@@ -91,11 +92,14 @@ class ProveedoresPage extends StatelessWidget {
           telefono: telefono.text,
         );
       } else {
+        // Solo los campos que la persona cambió en el diálogo.
         n.editarProveedor(
           store.uid,
           p,
-          nombre: nombre.text,
-          telefono: telefono.text,
+          nombre: nombre.text == ini['nombre'] ? p.nombre : nombre.text,
+          telefono: telefono.text == ini['telefono']
+              ? p.telefono
+              : telefono.text,
         );
       }
     });

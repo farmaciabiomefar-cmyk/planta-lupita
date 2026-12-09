@@ -245,20 +245,29 @@ class Ajustes {
 
   bool campo(String k) => etiqueta[k] ?? true;
 
+  // Cada interruptor de la etiqueta es un campo propio ("etiqueta_qr"),
+  // así dos equipos que cambian interruptores distintos no se pisan.
   Map<String, Object?> toJson() => {
     'nombrePlanta': nombrePlanta,
     'impresoraModelo': impresoraModelo,
-    'etiqueta': etiqueta,
+    for (final k in camposEtiqueta.keys) 'etiqueta_$k': campo(k),
   };
 
-  factory Ajustes.fromJson(Map<String, dynamic> j) => Ajustes(
-    nombrePlanta:
-        j['nombrePlanta'] as String? ?? 'Planta de Faenamiento "Lupita"',
-    impresoraModelo: j['impresoraModelo'] as String? ?? '',
-    etiqueta: (j['etiqueta'] as Map?)?.map(
+  factory Ajustes.fromJson(Map<String, dynamic> j) {
+    // Compatibilidad con la versión 1, que guardaba un mapa "etiqueta".
+    final viejo = (j['etiqueta'] as Map?)?.map(
       (k, v) => MapEntry(k as String, v as bool),
-    ),
-  );
+    );
+    return Ajustes(
+      nombrePlanta:
+          j['nombrePlanta'] as String? ?? 'Planta de Faenamiento "Lupita"',
+      impresoraModelo: j['impresoraModelo'] as String? ?? '',
+      etiqueta: {
+        for (final k in camposEtiqueta.keys)
+          k: j['etiqueta_$k'] as bool? ?? viejo?[k] ?? true,
+      },
+    );
+  }
 }
 
 /// Destinos de los pollos sobrantes del día.
