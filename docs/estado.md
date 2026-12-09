@@ -1,21 +1,22 @@
-# Estado del proyecto
+# Estado del proyecto — 8 de diciembre de 2026
 
-## Versión 1 (lista para probar)
-- Usuarios por rol con PIN: dueño, administradora, cargador, distribuidor, repartidores.
-- Precios por zona: pollo $1.50/lb Guayzimi, $1.55/lb fuera; menudencia $1.50/lb (editables).
-- Pollos vivos: ingresos por proveedor, muertos/descartados, faenamiento, stock vivo.
-- Carga al camión con conteo por carretillas (stock del día).
-- Pedidos (WhatsApp, manual, link), reparto con peso de balanza, menudencia y repartidor sugerido por zona; aviso de sobrantes y faltantes.
-- Etiqueta con QR (vista previa; campos activables en Ajustes).
-- Entregas: corrección de peso, vuelto, pago completo, abono o pendiente; efectivo o transferencia; deudas por pedido y cobro de deudas anteriores; venta en ruta.
-- Reportes: ventas, por repartidor, rendimiento, stock, quién debe.
-- Historial de cambios (nada se borra sin rastro).
-- Clientes y proveedores: manual o importando una lista pegada desde Excel.
+## Listo
+- **Versión 1**: toda la operación de la planta (pollos vivos, faenamiento, carga, pedidos, reparto con peso y menudencia, etiqueta con QR en pantalla, entregas, cobro con vuelto, abonos, deudas por pedido, sobrantes, venta en ruta, reportes, historial).
+- **Versión 2**: sincronización entre equipos con Firebase (proyecto `planta-lupita-c471e`), sin internet primero, campo por campo, sin borrar nada. Cobros de más visibles y devolución sin duplicar.
+- Revisado por Codex hasta "sin problemas"; 9 pruebas automáticas en verde.
+- Compila en Android, Windows, web, Mac e iPhone (GitHub Actions).
+- **Web publicada**: https://planta-lupita-c471e.web.app (para iPhone y Mac).
+- Cuenta de la planta para conectar equipos: centrolupita05@gmail.com + la clave creada en Firebase.
 
-## Pendiente (versión 2)
-- Sincronización entre equipos con Firebase (necesita crear el proyecto con la cuenta de Google de la planta).
-- Link de pedidos para clientes.
-- Impresión Bluetooth de etiquetas y escaneo del QR.
-- Foto del comprobante de transferencia.
-- Subir logo de la planta.
-- Bot de WhatsApp Business; publicación en tiendas de Apple.
+## Siguiente (paso a paso)
+1. Instalar el APK en los dos Android (Actions → última ejecución → Artifacts → `planta-lupita-android`).
+2. Conectar cada equipo (Android, iPhones por la web, Mac, PC) con la cuenta de la planta.
+3. Entrar como Dueño (PIN 1234) y cambiar el PIN; crear los usuarios: administradora, cargador, distribuidor, repartidores 1 y 2.
+4. Cargar clientes y proveedores (manual o pegando la lista de Excel).
+5. Prueba real en la planta una semana junto al cuaderno.
+
+## Pendiente (versión 3)
+- Impresión Bluetooth de etiquetas y escaneo del QR (cuando compren la impresora).
+- Link de pedidos para clientes y bot de WhatsApp Business.
+- Foto del comprobante de transferencia; logo de la planta.
+- Cuenta Apple Developer (99 USD/año, la hace el dueño) para app instalada en iPhone y Mac.
