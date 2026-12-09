@@ -64,6 +64,10 @@ class _PreciosPageState extends State<PreciosPage> {
         menudencia: _men.text == _inicio['me'] ? actual.menudencia : me,
       ),
     );
+    // Lo guardado pasa a ser el nuevo punto de partida del formulario.
+    _inicio['gz'] = _gz.text;
+    _inicio['fu'] = _fuera.text;
+    _inicio['me'] = _men.text;
     aviso(
       context,
       'Precios guardados. Se aplican a los pedidos que se repartan desde ahora.',

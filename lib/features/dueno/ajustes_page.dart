@@ -17,7 +17,7 @@ class _AjustesPageState extends State<AjustesPage> {
   late Map<String, bool> _etiqueta;
   bool _listo = false;
   // Valores al abrir: solo se guardan los campos que la persona cambió.
-  late final Ajustes _inicio;
+  late Ajustes _inicio;
 
   @override
   void didChangeDependencies() {
@@ -68,6 +68,12 @@ class _AjustesPageState extends State<AjustesPage> {
           etiqueta: etiqueta,
         ),
       ),
+    );
+    // Lo guardado pasa a ser el nuevo punto de partida del formulario.
+    _inicio = Ajustes(
+      nombrePlanta: _nombre.text.trim(),
+      impresoraModelo: _impresora.text.trim(),
+      etiqueta: Map.of(_etiqueta),
     );
     aviso(context, 'Ajustes guardados');
   }
