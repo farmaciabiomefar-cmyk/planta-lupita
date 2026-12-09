@@ -147,6 +147,13 @@ Future<Cliente?> editarCliente(BuildContext context, Cliente? c) async {
   final notas = TextEditingController(text: c?.notas ?? '');
   var zona = c?.zona ?? Zona.guayzimi;
   var activo = c?.activo ?? true;
+  final ini = {
+    'nombre': nombre.text,
+    'telefono': telefono.text,
+    'zona': zona.name,
+    'notas': notas.text,
+    'activo': '$activo',
+  };
   final ok = await showDialog<bool>(
     context: context,
     builder: (d) => StatefulBuilder(
@@ -223,14 +230,15 @@ Future<Cliente?> editarCliente(BuildContext context, Cliente? c) async {
         notas: notas.text,
       );
     } else {
+      // Solo los campos que la persona cambió en el diálogo.
       n.editarCliente(
         store.uid,
         c,
-        nombre: nombre.text,
-        telefono: telefono.text,
-        zona: zona,
-        notas: notas.text,
-        activo: activo,
+        nombre: nombre.text == ini['nombre'] ? c.nombre : nombre.text,
+        telefono: telefono.text == ini['telefono'] ? c.telefono : telefono.text,
+        zona: zona.name == ini['zona'] ? c.zona : zona,
+        notas: notas.text == ini['notas'] ? c.notas : notas.text,
+        activo: '$activo' == ini['activo'] ? c.activo : activo,
       );
     }
   });

@@ -48,6 +48,17 @@ class PanelPage extends StatelessWidget {
               ),
             ],
           ),
+          if (n.pedidosConExcedente().isNotEmpty)
+            Card(
+              color: cs.errorContainer,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(
+                  'Hay ${n.pedidosConExcedente().length} pedidos cobrados de más. '
+                  'Revísalos en Reportes.',
+                ),
+              ),
+            ),
           const Titulo('Deudas'),
           Wrap(
             children: [

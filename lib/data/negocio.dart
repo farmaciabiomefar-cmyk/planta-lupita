@@ -44,12 +44,22 @@ class Negocio {
   Ajustes ajustes = Ajustes();
   int ultimoNumero = 0;
 
+  /// Usuario "Dueño" que crea la app la primera vez (PIN 1234). Si al
+  /// conectar el equipo la planta ya tiene dueño, este usuario semilla no
+  /// se comparte.
+  String? semillaId;
+
   /// Datos iniciales: un usuario dueño con PIN 1234 para empezar.
   factory Negocio.inicial() {
     final n = Negocio();
-    n.usuarios.add(
-      Usuario(id: nuevoId(), nombre: 'Dueño', rol: Rol.dueno, pin: '1234'),
+    final u = Usuario(
+      id: nuevoId(),
+      nombre: 'Dueño',
+      rol: Rol.dueno,
+      pin: '1234',
     );
+    n.usuarios.add(u);
+    n.semillaId = u.id;
     return n;
   }
 
@@ -466,6 +476,57 @@ class Negocio {
     return s < 0 ? 0 : s;
   }
 
+  /// Dinero cobrado de más en un pedido (por ejemplo, dos repartidores
+  /// cobraron lo mismo sin conexión). Nunca se oculta: se muestra para que
+  /// el dueño lo devuelva o lo aplique a otra deuda.
+  double excedenteDe(Pedido p) {
+    final e = redondear(pagadoDe(p) - p.valor);
+    return e > 0 && p.valor > 0 ? e : 0;
+  }
+
+  /// Pedidos con cobros de más.
+  List<Pedido> pedidosConExcedente() =>
+      pedidos.where((p) => excedenteDe(p) > 0).toList()
+        ..sort((a, b) => a.fecha.compareTo(b.fecha));
+
+  /// Devuelve al cliente lo cobrado de más con un pago de ajuste negativo
+  /// (los cobros originales se conservan). El identificador sale de los
+  /// cobros que causaron el exceso: si dos equipos registran la misma
+  /// devolución sin conexión, escriben el mismo registro y no se duplica.
+  void devolverExcedente(String por, Pedido p, FormaPago forma) {
+    final e = excedenteDe(p);
+    if (e <= 0) return;
+    final ids = pagosDe(p).map((x) => x.id).toList()..sort();
+    final id = 'dev-${p.id}-${_huella(ids.join('|'))}';
+    if (pagos.any((x) => x.id == id)) return;
+    pagos.add(
+      Pago(
+        id: id,
+        pedidoId: p.id,
+        monto: -e,
+        forma: forma,
+        usuarioId: por,
+        fecha: hoy(),
+      ),
+    );
+    _anotar(
+      por,
+      'Devolución de cobro de más, pedido #${p.numero}',
+      'excedente $e',
+      'devuelto',
+    );
+  }
+
+  /// Huella estable (FNV-1a de 32 bits) para identificadores deterministas.
+  static String _huella(String texto) {
+    var h = 0x811c9dc5;
+    for (final c in texto.codeUnits) {
+      h ^= c;
+      h = (h * 0x01000193) & 0xffffffff;
+    }
+    return h.toRadixString(36);
+  }
+
   EstadoCobro estadoDe(Pedido p) {
     if (p.valor <= 0) return EstadoCobro.sinValor;
     if (saldoDe(p) == 0) return EstadoCobro.pagado;
@@ -669,9 +730,141 @@ class Negocio {
     'precios': precios.toJson(),
     'ajustes': ajustes.toJson(),
     'ultimoNumero': ultimoNumero,
+    'semillaId': semillaId,
   };
 
   String serializar() => jsonEncode(toJson());
+
+  // ----------------------------------------------------------- sincronizar
+
+  /// Colecciones que se sincronizan entre equipos (una por tipo de dato).
+  static const colecciones = [
+    'usuarios',
+    'clientes',
+    'proveedores',
+    'movimientos',
+    'pedidos',
+    'pagos',
+    'historial',
+    'config',
+  ];
+
+  /// Todos los datos como documentos "colección/id" → contenido.
+  Map<String, Map<String, Object?>> documentos() => {
+    for (final x in usuarios) 'usuarios/${x.id}': x.toJson(),
+    for (final x in clientes) 'clientes/${x.id}': x.toJson(),
+    for (final x in proveedores) 'proveedores/${x.id}': x.toJson(),
+    for (final x in movimientos) 'movimientos/${x.id}': x.toJson(),
+    for (final x in pedidos) 'pedidos/${x.id}': x.toJson(),
+    for (final x in pagos) 'pagos/${x.id}': x.toJson(),
+    for (final x in historial) 'historial/${x.id}': x.toJson(),
+    'config/precios': precios.toJson(),
+    'config/ajustes': ajustes.toJson(),
+  };
+
+  /// Aplica un documento que llegó de otro equipo.
+  void aplicarRemoto(String coleccion, String id, Map<String, dynamic> j) {
+    // Los registros que ya existen se actualizan en el mismo objeto, para
+    // que una pantalla abierta siga trabajando sobre el dato vigente.
+    void poner<T>(
+      List<T> lista,
+      T x,
+      String Function(T) clave, [
+      void Function(T existente, T nuevo)? copiar,
+    ]) {
+      final i = lista.indexWhere((e) => clave(e) == id);
+      if (i < 0) {
+        lista.add(x);
+      } else if (copiar != null) {
+        copiar(lista[i], x);
+      } else {
+        lista[i] = x;
+      }
+    }
+
+    switch (coleccion) {
+      case 'usuarios':
+        poner(
+          usuarios,
+          Usuario.fromJson(j),
+          (x) => x.id,
+          (a, b) => a.copiarDe(b),
+        );
+      case 'clientes':
+        poner(
+          clientes,
+          Cliente.fromJson(j),
+          (x) => x.id,
+          (a, b) => a.copiarDe(b),
+        );
+      case 'proveedores':
+        poner(
+          proveedores,
+          Proveedor.fromJson(j),
+          (x) => x.id,
+          (a, b) => a.copiarDe(b),
+        );
+      case 'movimientos':
+        poner(movimientos, Movimiento.fromJson(j), (x) => x.id);
+      case 'pedidos':
+        final p = Pedido.fromJson(j);
+        poner(pedidos, p, (x) => x.id, (a, b) => a.copiarDe(b));
+        if (p.numero > ultimoNumero) ultimoNumero = p.numero;
+      case 'pagos':
+        poner(pagos, Pago.fromJson(j), (x) => x.id);
+      case 'historial':
+        poner(historial, Cambio.fromJson(j), (x) => x.id);
+      case 'config':
+        if (id == 'precios') precios = Precios.fromJson(j);
+        if (id == 'ajustes') ajustes = Ajustes.fromJson(j);
+    }
+  }
+
+  /// Un documento por su clave "coleccion/id" (null si no existe).
+  Map<String, Object?>? documento(String clave) {
+    final p = clave.split('/');
+    final id = p.length > 1 ? p[1] : '';
+    T? buscar<T>(List<T> l, String Function(T) k) {
+      for (final x in l) {
+        if (k(x) == id) return x;
+      }
+      return null;
+    }
+
+    return switch (p[0]) {
+      'usuarios' => buscar(usuarios, (x) => x.id)?.toJson(),
+      'clientes' => buscar(clientes, (x) => x.id)?.toJson(),
+      'proveedores' => buscar(proveedores, (x) => x.id)?.toJson(),
+      'movimientos' => buscar(movimientos, (x) => x.id)?.toJson(),
+      'pedidos' => buscar(pedidos, (x) => x.id)?.toJson(),
+      'pagos' => buscar(pagos, (x) => x.id)?.toJson(),
+      'historial' => buscar(historial, (x) => x.id)?.toJson(),
+      'config' when id == 'precios' => precios.toJson(),
+      'config' when id == 'ajustes' => ajustes.toJson(),
+      _ => null,
+    };
+  }
+
+  /// Guarda en el historial el valor que tenía este equipo antes de tomar
+  /// el del servidor en su primera conexión.
+  void anotarRespaldo(String clave, String antes, Map<String, Object?>? ahora) {
+    _anotar(
+      '',
+      'Valor de este equipo reemplazado al conectar: $clave',
+      antes,
+      jsonEncode(ahora),
+    );
+  }
+
+  /// Quita el usuario semilla de este equipo (cuando la planta ya tiene
+  /// dueño en el servidor). Devuelve su id si lo quitó.
+  String? quitarSemilla() {
+    final id = semillaId;
+    if (id == null) return null;
+    usuarios.removeWhere((u) => u.id == id);
+    semillaId = null;
+    return id;
+  }
 
   factory Negocio.desdeJson(String texto) {
     final j = jsonDecode(texto) as Map<String, dynamic>;
@@ -692,10 +885,16 @@ class Negocio {
       n.ajustes = Ajustes.fromJson(j['ajustes'] as Map<String, dynamic>);
     }
     n.ultimoNumero = (j['ultimoNumero'] as num?)?.toInt() ?? 0;
+    n.semillaId = j['semillaId'] as String?;
     if (n.usuarios.isEmpty) {
-      n.usuarios.add(
-        Usuario(id: nuevoId(), nombre: 'Dueño', rol: Rol.dueno, pin: '1234'),
+      final u = Usuario(
+        id: nuevoId(),
+        nombre: 'Dueño',
+        rol: Rol.dueno,
+        pin: '1234',
       );
+      n.usuarios.add(u);
+      n.semillaId = u.id;
     }
     return n;
   }

@@ -96,6 +96,15 @@ class Usuario {
   Zona? zona; // solo repartidores
   bool activo;
 
+  /// Copia los datos de otra versión del mismo usuario (de otro equipo).
+  void copiarDe(Usuario o) {
+    nombre = o.nombre;
+    rol = o.rol;
+    pin = o.pin;
+    zona = o.zona;
+    activo = o.activo;
+  }
+
   Map<String, Object?> toJson() => {
     'id': id,
     'nombre': nombre,
@@ -134,6 +143,14 @@ class Cliente {
   String notas;
   bool activo;
 
+  void copiarDe(Cliente o) {
+    nombre = o.nombre;
+    telefono = o.telefono;
+    zona = o.zona;
+    notas = o.notas;
+    activo = o.activo;
+  }
+
   Map<String, Object?> toJson() => {
     'id': id,
     'nombre': nombre,
@@ -159,6 +176,11 @@ class Proveedor {
   final String id;
   String nombre;
   String telefono;
+
+  void copiarDe(Proveedor o) {
+    nombre = o.nombre;
+    telefono = o.telefono;
+  }
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -223,20 +245,29 @@ class Ajustes {
 
   bool campo(String k) => etiqueta[k] ?? true;
 
+  // Cada interruptor de la etiqueta es un campo propio ("etiqueta_qr"),
+  // así dos equipos que cambian interruptores distintos no se pisan.
   Map<String, Object?> toJson() => {
     'nombrePlanta': nombrePlanta,
     'impresoraModelo': impresoraModelo,
-    'etiqueta': etiqueta,
+    for (final k in camposEtiqueta.keys) 'etiqueta_$k': campo(k),
   };
 
-  factory Ajustes.fromJson(Map<String, dynamic> j) => Ajustes(
-    nombrePlanta:
-        j['nombrePlanta'] as String? ?? 'Planta de Faenamiento "Lupita"',
-    impresoraModelo: j['impresoraModelo'] as String? ?? '',
-    etiqueta: (j['etiqueta'] as Map?)?.map(
+  factory Ajustes.fromJson(Map<String, dynamic> j) {
+    // Compatibilidad con la versión 1, que guardaba un mapa "etiqueta".
+    final viejo = (j['etiqueta'] as Map?)?.map(
       (k, v) => MapEntry(k as String, v as bool),
-    ),
-  );
+    );
+    return Ajustes(
+      nombrePlanta:
+          j['nombrePlanta'] as String? ?? 'Planta de Faenamiento "Lupita"',
+      impresoraModelo: j['impresoraModelo'] as String? ?? '',
+      etiqueta: {
+        for (final k in camposEtiqueta.keys)
+          k: j['etiqueta_$k'] as bool? ?? viejo?[k] ?? true,
+      },
+    );
+  }
 }
 
 /// Destinos de los pollos sobrantes del día.
@@ -333,6 +364,21 @@ class Pedido {
     precioPollo: precioPollo,
     precioMenudencia: precioMenudencia,
   );
+
+  void copiarDe(Pedido o) {
+    clienteId = o.clienteId;
+    pollos = o.pollos;
+    librasPollo = o.librasPollo;
+    librasMenudencia = o.librasMenudencia;
+    precioPollo = o.precioPollo;
+    precioMenudencia = o.precioMenudencia;
+    repartidorId = o.repartidorId;
+    entregado = o.entregado;
+    entregadoPor = o.entregadoPor;
+    entregadoEn = o.entregadoEn;
+    librasOriginales = o.librasOriginales;
+    notas = o.notas;
+  }
 
   Map<String, Object?> toJson() => {
     'id': id,

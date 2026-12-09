@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app/store.dart';
+import 'features/auth/conectar_page.dart';
 import 'features/auth/login_page.dart';
 import 'features/inicio/inicio_page.dart';
 
@@ -34,6 +35,7 @@ class _Raiz extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
+    if (store.debeConectarse) return const ConectarPage();
     return store.actual == null ? const LoginPage() : const InicioPage();
   }
 }

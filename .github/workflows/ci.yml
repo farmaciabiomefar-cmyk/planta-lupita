@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  FLUTTER_CREATE: flutter create --org ec.lupita --project-name planta_lupita --platforms=android,ios,windows,macos,web .
+  DEFINES: --dart-define-from-file=config/firebase.json
 
 jobs:
   pruebas:
@@ -29,9 +29,7 @@ jobs:
           channel: stable
           cache: true
       - name: Generar carpetas de plataformas que falten
-        run: |
-          $FLUTTER_CREATE
-          git status --porcelain test/ | grep -q widget_test.dart && rm -f test/widget_test.dart || true
+        run: bash tool/preparar_plataformas.sh
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
@@ -50,10 +48,8 @@ jobs:
         with:
           channel: stable
           cache: true
-      - run: |
-          $FLUTTER_CREATE
-          rm -f test/widget_test.dart
-      - run: flutter build apk --release
+      - run: bash tool/preparar_plataformas.sh android
+      - run: flutter build apk --release $DEFINES
       - uses: actions/upload-artifact@v4
         with:
           name: planta-lupita-android
@@ -69,8 +65,9 @@ jobs:
         with:
           channel: stable
           cache: true
-      - run: flutter create --org ec.lupita --project-name planta_lupita --platforms=windows .
-      - run: flutter build windows --release
+      - run: bash tool/preparar_plataformas.sh windows
+        shell: bash
+      - run: flutter build windows --release --dart-define-from-file=config/firebase.json
       - uses: actions/upload-artifact@v4
         with:
           name: planta-lupita-windows
@@ -86,10 +83,8 @@ jobs:
         with:
           channel: stable
           cache: true
-      - run: |
-          $FLUTTER_CREATE
-          rm -f test/widget_test.dart
-      - run: flutter build web --release
+      - run: bash tool/preparar_plataformas.sh web
+      - run: flutter build web --release $DEFINES
       - uses: actions/upload-artifact@v4
         with:
           name: planta-lupita-web
@@ -106,12 +101,35 @@ jobs:
         with:
           channel: stable
           cache: true
-      - run: |
-          $FLUTTER_CREATE
-          rm -f test/widget_test.dart
-      - run: flutter build macos --release
-      - run: flutter build ios --release --no-codesign
+      - run: bash tool/preparar_plataformas.sh macos,ios
+      - run: flutter build macos --release $DEFINES
+      - run: flutter build ios --release --no-codesign $DEFINES
       - uses: actions/upload-artifact@v4
         with:
           name: planta-lupita-macos
           path: build/macos/Build/Products/Release/
+
+  publicar_web:
+    name: Publicar web (Firebase Hosting)
+    needs: web
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: planta-lupita-web
+          path: build/web
+      - name: Revisar credencial de publicación
+        id: cred
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -n "$SA" ]; then echo "hay=si" >> "$GITHUB_OUTPUT"; else echo "Falta el secreto FIREBASE_SERVICE_ACCOUNT: no se publica."; fi
+      - if: steps.cred.outputs.hay == 'si'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          channelId: live
+          projectId: planta-lupita-c471e

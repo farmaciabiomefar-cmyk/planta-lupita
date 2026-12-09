@@ -106,6 +106,22 @@ class _EntregaPageState extends State<EntregaPage> {
     aviso(context, 'Entregado · pendiente de pago');
   }
 
+  Future<void> _devolver(Pedido p) async {
+    final store = StoreScope.read(context);
+    final e = store.negocio.excedenteDe(p);
+    if (!await confirmar(
+      context,
+      'Devolver cobro de más',
+      'Se registra que se devolvieron ${dinero(e)} al cliente. '
+          'Los cobros originales quedan en el historial.',
+    )) {
+      return;
+    }
+    if (!mounted) return;
+    store.hacer((n) => n.devolverExcedente(store.uid, p, FormaPago.efectivo));
+    aviso(context, 'Devolución registrada');
+  }
+
   Future<void> _cobrarAnterior(Pedido anterior) async {
     final store = StoreScope.read(context);
     final saldo = store.negocio.saldoDe(anterior);
@@ -231,6 +247,33 @@ class _EntregaPageState extends State<EntregaPage> {
               ),
             ),
           ),
+          if (n.excedenteDe(p) > 0)
+            Card(
+              color: cs.errorContainer,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Se cobró ${dinero(n.excedenteDe(p))} de más en este pedido '
+                      '(probablemente dos cobros al mismo tiempo sin conexión).',
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        FilledButton.tonal(
+                          onPressed: () => _devolver(p),
+                          child: const Text('Devolver al cliente'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
           if (!p.entregado && n.pagadoDe(p) == 0)
             Align(
               alignment: Alignment.centerLeft,

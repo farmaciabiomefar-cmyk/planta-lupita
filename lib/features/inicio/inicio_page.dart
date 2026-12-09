@@ -198,20 +198,30 @@ class _EstadoSync extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
-    final texto = store.servidorConfigurado
-        ? (store.porEnviar == 0
-              ? 'Todo enviado'
-              : '${store.porEnviar} por enviar')
-        : 'Modo local';
+    final conectado = store.servidorConfigurado;
+    final error = store.errorSync;
+    final texto = !conectado
+        ? 'Modo local'
+        : error != null
+        ? 'Sin sincronizar'
+        : store.porEnviar == 0
+        ? 'Todo enviado'
+        : '${store.porEnviar} por enviar';
     return Tooltip(
-      message: store.servidorConfigurado
-          ? 'Se sincroniza solo cuando hay datos o WiFi'
-          : 'Los datos se guardan en este equipo. La sincronización entre equipos se activa al conectar el servidor.',
+      message: !conectado
+          ? 'Los datos se guardan solo en este equipo.'
+          : error ?? 'Se sincroniza solo cuando hay datos o WiFi.',
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4),
         child: Chip(
           avatar: Icon(
-            store.servidorConfigurado ? Icons.cloud_done : Icons.phone_android,
+            !conectado
+                ? Icons.phone_android
+                : error != null
+                ? Icons.cloud_off
+                : store.porEnviar == 0
+                ? Icons.cloud_done
+                : Icons.cloud_upload,
             size: 18,
           ),
           label: Text(texto),

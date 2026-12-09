@@ -121,6 +121,25 @@ class _ReportesPageState extends State<ReportesPage> {
               Dato('En refrigeración', '${n.sobrantesDe(hasta).refrigerados}'),
             ],
           ),
+          if (n.pedidosConExcedente().isNotEmpty) ...[
+            const Titulo('Cobros de más (revisar)'),
+            for (final p in n.pedidosConExcedente())
+              ListTile(
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => EntregaPage(pedidoId: p.id),
+                  ),
+                ),
+                title: Text(
+                  '${n.nombreCliente(p.clienteId)} · pedido #${p.numero}',
+                ),
+                subtitle: Text(fechaCorta(p.fecha)),
+                trailing: Text(
+                  'De más ${dinero(n.excedenteDe(p))}',
+                  style: TextStyle(color: cs.error),
+                ),
+              ),
+          ],
           const Titulo('Quién debe y cuánto'),
           if (deudores.isEmpty) const Vacio('Nadie debe'),
           for (final e in deudores)

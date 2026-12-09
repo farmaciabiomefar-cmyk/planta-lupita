@@ -16,6 +16,8 @@ class _AjustesPageState extends State<AjustesPage> {
   late final TextEditingController _impresora;
   late Map<String, bool> _etiqueta;
   bool _listo = false;
+  // Valores al abrir: solo se guardan los campos que la persona cambió.
+  late Ajustes _inicio;
 
   @override
   void didChangeDependencies() {
@@ -25,6 +27,11 @@ class _AjustesPageState extends State<AjustesPage> {
     _nombre = TextEditingController(text: a.nombrePlanta);
     _impresora = TextEditingController(text: a.impresoraModelo);
     _etiqueta = {for (final k in camposEtiqueta.keys) k: a.campo(k)};
+    _inicio = Ajustes(
+      nombrePlanta: a.nombrePlanta,
+      impresoraModelo: a.impresoraModelo,
+      etiqueta: Map.of(_etiqueta),
+    );
     _listo = true;
   }
 
@@ -41,15 +48,32 @@ class _AjustesPageState extends State<AjustesPage> {
       return;
     }
     final store = StoreScope.read(context);
+    final actual = store.negocio.ajustes;
+    final nombre = _nombre.text.trim() == _inicio.nombrePlanta
+        ? actual.nombrePlanta
+        : _nombre.text.trim();
+    final impresora = _impresora.text.trim() == _inicio.impresoraModelo
+        ? actual.impresoraModelo
+        : _impresora.text.trim();
+    final etiqueta = {
+      for (final k in camposEtiqueta.keys)
+        k: _etiqueta[k] == _inicio.campo(k) ? actual.campo(k) : _etiqueta[k]!,
+    };
     store.hacer(
       (n) => n.guardarAjustes(
         store.uid,
         Ajustes(
-          nombrePlanta: _nombre.text.trim(),
-          impresoraModelo: _impresora.text.trim(),
-          etiqueta: Map.of(_etiqueta),
+          nombrePlanta: nombre,
+          impresoraModelo: impresora,
+          etiqueta: etiqueta,
         ),
       ),
+    );
+    // Lo guardado pasa a ser el nuevo punto de partida del formulario.
+    _inicio = Ajustes(
+      nombrePlanta: _nombre.text.trim(),
+      impresoraModelo: _impresora.text.trim(),
+      etiqueta: Map.of(_etiqueta),
     );
     aviso(context, 'Ajustes guardados');
   }

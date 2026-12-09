@@ -1,0 +1,150 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:planta_lupita/data/modelos.dart';
+import 'package:planta_lupita/data/negocio.dart';
+import 'package:planta_lupita/data/pendientes.dart';
+
+void eq(Object? a, Object? b, String m) => expect(a, b, reason: m);
+Map<String, dynamic> j(Map<String, Object?> m) =>
+    jsonDecode(jsonEncode(m)) as Map<String, dynamic>;
+
+void main() {
+  test('Sincronización: reinicios, conflictos, semilla y pendientes', () {
+    // Equipo A crea un pedido y lo "sube".
+    final a = Negocio.inicial();
+    final pa = Pendientes();
+    final d = a.usuarios.first.id;
+    var antes = a.documentos();
+    final c = a.agregarCliente(d, nombre: 'Lupe');
+    final p = a.crearPedido(d, clienteId: c.id, pollos: 5);
+    a.repartir(d, p, pollos: 5, librasPollo: 18, librasMenudencia: 0);
+    pa.marcar(antes, a.documentos());
+    eq(
+      pa.campos['pedidos/${p.id}']!.contains(todoElDocumento),
+      true,
+      'pedido nuevo = completo',
+    );
+    final servidor = <String, Map<String, dynamic>>{};
+    for (final k in List.of(pa.campos.keys)) {
+      final env = pa.porEnviar(k, a.documento(k)!);
+      servidor[k] = {...?servidor[k], ...j(env)};
+      pa.confirmar(k, env, a.documento(k));
+    }
+    eq(pa.vacio, true, 'todo confirmado');
+
+    // 1) Reinicio con copia vieja: el servidor cambió el pedido (entregado por B).
+    servidor['pedidos/${p.id}'] = {
+      ...servidor['pedidos/${p.id}']!,
+      'entregado': true,
+      'entregadoPor': 'B',
+    };
+    final unido = pa.fusionar(
+      'pedidos/${p.id}',
+      servidor['pedidos/${p.id}']!,
+      a.documento('pedidos/${p.id}'),
+    );
+    final ref = a.pedido(p.id)!;
+    a.aplicarRemoto('pedidos', p.id, unido);
+    eq(a.pedido(p.id)!.entregado, true, 'copia vieja no pisa al servidor');
+    eq(pa.vacio, true, 'nada que reenviar tras reinicio');
+    eq(
+      identical(ref, a.pedido(p.id)),
+      true,
+      'misma instancia (pantallas abiertas siguen válidas)',
+    );
+
+    // 2) Conflicto: A corrige peso sin conexión mientras B ya marcó entregado.
+    a.pedido(p.id)!.entregado = false; // A tenía la versión sin entregar
+    antes = a.documentos();
+    a.pedido(p.id)!.librasPollo = 19;
+    pa.marcar(antes, a.documentos());
+    final env = pa.porEnviar(
+      'pedidos/${p.id}',
+      a.documento('pedidos/${p.id}')!,
+    );
+    eq(
+      env.keys.toList().join(','),
+      'librasPollo',
+      'solo se envía el campo cambiado',
+    );
+    final server2 = {...servidor['pedidos/${p.id}']!, ...j(env)};
+    eq(
+      server2['entregado'],
+      true,
+      'la entrega de B se conserva en el servidor',
+    );
+    eq(server2['librasPollo'], 19.0, 'el peso de A también');
+    final u2 = pa.fusionar(
+      'pedidos/${p.id}',
+      server2,
+      a.documento('pedidos/${p.id}'),
+    );
+    a.aplicarRemoto('pedidos', p.id, u2);
+    eq(a.pedido(p.id)!.entregado, true, 'A recibe la entrega de B');
+    eq(a.pedido(p.id)!.librasPollo, 19.0, 'A conserva su peso');
+    pa.confirmar('pedidos/${p.id}', env, a.documento('pedidos/${p.id}'));
+    eq(pa.vacio, true, 'confirmado');
+
+    // 3) Semilla: equipo nuevo con dueño semilla; la planta ya tiene dueño.
+    final b = Negocio.inicial();
+    eq(b.semillaId != null, true, 'semilla marcada');
+    final q = b.quitarSemilla();
+    eq(b.usuarios.isEmpty && q != null, true, 'semilla quitada');
+    // semilla persiste en JSON
+    final c2 = Negocio.inicial();
+    final c3 = Negocio.desdeJson(c2.serializar());
+    eq(c3.semillaId, c2.usuarios.first.id, 'semilla persiste');
+    // 4) Pendientes persisten
+    antes = a.documentos();
+    a.cambiarPrecios(d, polloGuayzimi: 1.6, polloFuera: 1.6, menudencia: 1.5);
+    pa.marcar(antes, a.documentos());
+    final pr = Pendientes.fromJson(j(pa.toJson()));
+    eq(
+      pr.campos['config/precios']!.contains('polloGuayzimi'),
+      true,
+      'pendientes sobreviven reinicio',
+    );
+  });
+
+  test(
+    'Cobro doble sin conexión: el exceso se ve y se puede devolver o aplicar',
+    () {
+      final n = Negocio.inicial();
+      final d = n.usuarios.first.id;
+      final c = n.agregarCliente(d, nombre: 'Lupe');
+      final p1 = n.crearPedido(d, clienteId: c.id, pollos: 5);
+      n.repartir(d, p1, pollos: 5, librasPollo: 20, librasMenudencia: 0);
+      n.marcarEntregado(d, p1);
+      final p2 = n.crearPedido(d, clienteId: c.id, pollos: 5);
+      n.repartir(d, p2, pollos: 5, librasPollo: 20, librasMenudencia: 0);
+      n.marcarEntregado(d, p2);
+      // Dos equipos registran el mismo cobro de $30 sin conexión.
+      for (final id in ['a', 'b']) {
+        n.aplicarRemoto('pagos', id, {
+          'id': id,
+          'pedidoId': p1.id,
+          'monto': 30.0,
+          'forma': 'efectivo',
+          'usuarioId': d,
+          'fecha': p1.fecha,
+        });
+      }
+      expect(n.excedenteDe(p1), 30);
+      expect(n.pedidosConExcedente(), [p1]);
+      n.devolverExcedente(d, p1, FormaPago.efectivo);
+      // Otro equipo con el mismo estado registra la misma devolución.
+      final copia = n.pagos.last;
+      n.aplicarRemoto('pagos', copia.id, copia.toJson());
+      n.devolverExcedente(d, p1, FormaPago.efectivo);
+      expect(n.excedenteDe(p1), 0);
+      expect(n.saldoDe(p1), 0);
+      expect(
+        n.pagosDe(p1).length,
+        3,
+        reason: 'cobros originales + una sola devolución',
+      );
+      expect(n.saldoDe(p2), 30);
+    },
+  );
+}

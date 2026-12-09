@@ -14,8 +14,11 @@ build/
 # Secretos (nunca subir)
 google-services.json
 GoogleService-Info.plist
-lib/firebase_options.dart
 *.jks
 *.keystore
 key.properties
 .env
+
+# Credenciales de servicio (nunca subir)
+*service-account*.json
+.firebase/

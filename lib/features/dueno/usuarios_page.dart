@@ -44,6 +44,13 @@ class UsuariosPage extends StatelessWidget {
     var rol = u?.rol ?? Rol.repartidor;
     Zona? zona = u?.zona ?? Zona.guayzimi;
     var activo = u?.activo ?? true;
+    final ini = {
+      'nombre': nombre.text,
+      'rol': rol.name,
+      'pin': pin.text,
+      'zona': '${u?.zona?.name}',
+      'activo': '$activo',
+    };
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => StatefulBuilder(
@@ -133,14 +140,15 @@ class UsuariosPage extends StatelessWidget {
           zona: z,
         );
       } else {
+        // Solo los campos que la persona cambió en el diálogo.
         n.editarUsuario(
           store.uid,
           u,
-          nombre: nombre.text,
-          rol: rol,
-          pin: pinTxt,
-          zona: z,
-          activo: activo,
+          nombre: nombre.text == ini['nombre'] ? u.nombre : nombre.text,
+          rol: rol.name == ini['rol'] ? u.rol : rol,
+          pin: pinTxt == ini['pin'] ? u.pin : pinTxt,
+          zona: '${z?.name}' == ini['zona'] ? u.zona : z,
+          activo: '$activo' == ini['activo'] ? u.activo : activo,
         );
       }
     });
