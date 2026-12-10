@@ -128,12 +128,15 @@ class _PedidosPageState extends State<PedidosPage> {
       ..sort(
         (a, b) => a.nombre.toLowerCase().compareTo(b.nombre.toLowerCase()),
       );
+    // Nunca se elige un cliente solo: hay que escogerlo (salvo el que se
+    // acaba de crear aquí mismo).
+    String? clienteId;
     if (clientes.isEmpty) {
       final c = await editarCliente(context, null);
       if (c == null || !context.mounted) return;
       clientes.add(c);
+      clienteId = c.id;
     }
-    String? clienteId = clientes.first.id;
     var origen = OrigenPedido.whatsapp;
     final pollos = TextEditingController();
     final menudencia = TextEditingController();
@@ -149,7 +152,10 @@ class _PedidosPageState extends State<PedidosPage> {
                 DropdownButtonFormField<String>(
                   initialValue: clienteId,
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Cliente'),
+                  decoration: const InputDecoration(
+                    labelText: 'Cliente',
+                    hintText: 'Elige el cliente',
+                  ),
                   items: [
                     for (final cl in clientes)
                       DropdownMenuItem(
