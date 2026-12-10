@@ -113,7 +113,14 @@ class AppStore extends ChangeNotifier {
 
   StreamSubscription<User?>? _esperaSesion;
 
-  Future<void> _empezarSync() async {
+  /// Arranca la sincronización una sola vez, la pida quien la pida
+  /// (apertura, sesión recuperada tarde o 'Conectar este equipo').
+  Future<void> _empezarSync() => _inicioSync ??= _crearSync();
+  Future<void>? _inicioSync;
+
+  Future<void> _crearSync() async {
+    _esperaSesion?.cancel();
+    _esperaSesion = null;
     final s = Sincronizador(
       negocio: () => negocio,
       pendientes: pendientes,
