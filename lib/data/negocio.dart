@@ -591,6 +591,7 @@ class Negocio {
       redondear(pagosDe(p).fold(0.0, (s, x) => s + x.monto));
 
   double saldoDe(Pedido p) {
+    if (p.anulado) return 0;
     final s = redondear(p.valor - pagadoDe(p));
     return s < 0 ? 0 : s;
   }
@@ -598,7 +599,14 @@ class Negocio {
   /// Dinero cobrado de más en un pedido (por ejemplo, dos repartidores
   /// cobraron lo mismo sin conexión). Nunca se oculta: se muestra para que
   /// el dueño lo devuelva o lo aplique a otra deuda.
+  ///
+  /// En un pedido anulado todo lo cobrado se devuelve (puede pasar si se
+  /// cobró sin conexión mientras otro equipo lo anulaba).
   double excedenteDe(Pedido p) {
+    if (p.anulado) {
+      final cobrado = redondear(pagadoDe(p));
+      return cobrado > 0 ? cobrado : 0;
+    }
     final e = redondear(pagadoDe(p) - p.valor);
     return e > 0 && p.valor > 0 ? e : 0;
   }

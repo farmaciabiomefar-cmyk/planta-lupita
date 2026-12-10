@@ -1,22 +1,69 @@
 import 'package:flutter/material.dart';
 
 import '../data/modelos.dart';
+import 'formato.dart';
 import 'store.dart';
 import 'widgets.dart';
 
 /// Pantalla que reemplaza a la de un pedido anulado (por ejemplo, si lo
-/// anularon desde otro equipo mientras estaba abierto).
-Widget pedidoAnulado(Pedido p) => Scaffold(
-  appBar: AppBar(title: Text('Pedido #${p.numero}')),
-  body: Padding(
-    padding: const EdgeInsets.all(16),
-    child: Text(
-      'Este pedido está anulado: ${p.motivoAnulacion}\n'
-      'Ya no cuenta en el stock, el reparto, las deudas ni los reportes. '
-      'Queda guardado en el historial.',
-    ),
-  ),
-);
+/// anularon desde otro equipo mientras estaba abierto). Si se le llegó a
+/// cobrar sin conexión, permite registrar la devolución del dinero.
+Widget pedidoAnulado(Pedido p) => _PedidoAnulado(p);
+
+class _PedidoAnulado extends StatelessWidget {
+  const _PedidoAnulado(this.p);
+
+  final Pedido p;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = StoreScope.of(context);
+    final cobrado = store.negocio.excedenteDe(p);
+    return Scaffold(
+      appBar: AppBar(title: Text('Pedido #${p.numero}')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(
+            'Este pedido está anulado: ${p.motivoAnulacion}\n'
+            'Ya no cuenta en el stock, el reparto, las deudas ni los reportes. '
+            'Queda guardado en el historial.',
+          ),
+          if (cobrado > 0) ...[
+            const SizedBox(height: 16),
+            Card(
+              color: Theme.of(context).colorScheme.errorContainer,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(
+                  'Se cobraron ${dinero(cobrado)} en este pedido anulado. '
+                  'Hay que devolvérselos al cliente.',
+                ),
+              ),
+            ),
+            FilledButton(
+              onPressed: () async {
+                if (!await confirmar(
+                  context,
+                  'Devolver dinero',
+                  'Se registra que se devolvieron ${dinero(cobrado)} al cliente. '
+                      'Los cobros originales quedan en el historial.',
+                )) {
+                  return;
+                }
+                store.hacer(
+                  (n) => n.devolverExcedente(store.uid, p, FormaPago.efectivo),
+                );
+                if (context.mounted) aviso(context, 'Devolución registrada');
+              },
+              child: const Text('Devolver al cliente'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
 
 /// Pide el motivo y anula el pedido. Devuelve true si se anuló.
 Future<bool> anularPedido(BuildContext context, Pedido p) async {
