@@ -77,6 +77,8 @@ Future<void> _abrirApartado(WidgetTester t, String titulo) async {
   t.state<ScrollableState>(menu).position.jumpTo(0);
   await t.pumpAndSettle();
   await t.scrollUntilVisible(tarjeta, 200, scrollable: menu);
+  await t.ensureVisible(tarjeta);
+  await t.pumpAndSettle();
   await t.tap(tarjeta);
   await t.pumpAndSettle();
   expect(find.byType(GridView), findsNothing, reason: 'No abrió $titulo');
