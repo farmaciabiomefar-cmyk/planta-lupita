@@ -40,6 +40,11 @@ class _VentaRutaPageState extends State<VentaRutaPage> {
       return;
     }
     final store = StoreScope.read(context);
+    if (store.negocio.cliente(_clienteId)?.eliminado ?? true) {
+      aviso(context, 'Ese cliente fue eliminado; elige otro');
+      setState(() => _clienteId = null);
+      return;
+    }
     final disponibles = store.negocio.sobrantesDe(hoy()).disponibles;
     if (disponibles < q) {
       aviso(

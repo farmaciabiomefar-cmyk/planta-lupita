@@ -221,6 +221,11 @@ class _PedidosPageState extends State<PedidosPage> {
       return;
     }
     final cliente = store.negocio.cliente(clienteId)!;
+    // Pudo eliminarse desde otro equipo mientras el diálogo estaba abierto.
+    if (cliente.eliminado) {
+      aviso(context, '${cliente.nombre} fue eliminado; elige otro cliente');
+      return;
+    }
     // Repartidor sugerido según la zona del cliente.
     final sugerido = store.negocio.repartidores
         .where((u) => u.zona == cliente.zona)

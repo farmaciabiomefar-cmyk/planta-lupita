@@ -535,6 +535,7 @@ class Negocio {
   }) {
     final c = cliente(clienteId);
     if (c == null) throw ArgumentError('Cliente no encontrado');
+    if (c.eliminado) throw StateError('${c.nombre} fue eliminado');
     ultimoNumero++;
     final p = Pedido(
       id: nuevoId(),

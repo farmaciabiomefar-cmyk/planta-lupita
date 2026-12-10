@@ -405,6 +405,10 @@ void main() {
     expect(c.activo, isFalse);
     expect(n.clientes, contains(c));
     expect(n.historial.last.que, contains('Cliente eliminado'));
+    expect(
+      () => n.crearPedido(d, clienteId: c.id, pollos: 1),
+      throwsStateError,
+    );
     // Se puede volver a importar un cliente con el mismo nombre.
     expect(n.importarClientes(d, 'Lupe; 099; guayzimi'), 1);
   });
