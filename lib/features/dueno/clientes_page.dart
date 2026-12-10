@@ -22,7 +22,9 @@ class _ClientesPageState extends State<ClientesPage> {
     final lista =
         n.clientes
             .where(
-              (c) => c.nombre.toLowerCase().contains(_buscar.toLowerCase()),
+              (c) =>
+                  !c.eliminado &&
+                  c.nombre.toLowerCase().contains(_buscar.toLowerCase()),
             )
             .toList()
           ..sort(
@@ -80,14 +82,23 @@ class _ClientesPageState extends State<ClientesPage> {
                               c,
                             ),
                           ),
-                          trailing: n.deudaDe(c.id) > 0
-                              ? Text(
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (n.deudaDe(c.id) > 0)
+                                Text(
                                   'Debe ${dinero(n.deudaDe(c.id))}',
                                   style: TextStyle(
                                     color: Theme.of(context).colorScheme.error,
                                   ),
-                                )
-                              : null,
+                                ),
+                              IconButton(
+                                tooltip: 'Editar cliente',
+                                icon: const Icon(Icons.edit),
+                                onPressed: () => editarCliente(context, c),
+                              ),
+                            ],
+                          ),
                           onTap: () => editarCliente(context, c),
                         ),
                     ],
@@ -206,6 +217,20 @@ Future<Cliente?> editarCliente(BuildContext context, Cliente? c) async {
           ),
         ),
         actions: [
+          if (c != null &&
+              StoreScope.read(context).negocio
+                  .puedeEliminarClientes(StoreScope.read(context).uid))
+            TextButton.icon(
+              style: TextButton.styleFrom(
+                foregroundColor: Theme.of(d).colorScheme.error,
+              ),
+              icon: const Icon(Icons.delete_outline),
+              label: const Text('Eliminar'),
+              onPressed: () {
+                Navigator.pop(d, false);
+                _eliminarCliente(context, c);
+              },
+            ),
           TextButton(
             onPressed: () => Navigator.pop(d, false),
             child: const Text('Cancelar'),
@@ -248,4 +273,32 @@ Future<Cliente?> editarCliente(BuildContext context, Cliente? c) async {
     }
   });
   return r;
+}
+
+/// Elimina un cliente (solo Dueña, Administradora o Mantenimiento). No se
+/// borra: sale de las listas y queda en el historial.
+Future<void> _eliminarCliente(BuildContext context, Cliente c) async {
+  final store = StoreScope.read(context);
+  final error = store.negocio.errorEliminarCliente(c);
+  if (error != null) {
+    aviso(context, error);
+    return;
+  }
+  if (!await confirmar(
+    context,
+    'Eliminar cliente',
+    '¿Eliminar a ${c.nombre}? Ya no aparecerá en las listas. Sus pedidos '
+        'anteriores y el historial se conservan.',
+  )) {
+    return;
+  }
+  if (!context.mounted) return;
+  // Pudo cambiar mientras se confirmaba (por ejemplo, un pedido nuevo).
+  final error2 = store.negocio.errorEliminarCliente(c);
+  if (error2 != null) {
+    aviso(context, error2);
+    return;
+  }
+  store.hacer((n) => n.eliminarCliente(store.uid, c));
+  if (c.eliminado) aviso(context, '${c.nombre} eliminado');
 }

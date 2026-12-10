@@ -124,10 +124,11 @@ class _PedidosPageState extends State<PedidosPage> {
 
   Future<void> _nuevo(BuildContext context) async {
     final store = StoreScope.read(context);
-    final clientes = store.negocio.clientes.where((c) => c.activo).toList()
-      ..sort(
-        (a, b) => a.nombre.toLowerCase().compareTo(b.nombre.toLowerCase()),
-      );
+    final clientes =
+        store.negocio.clientes.where((c) => c.activo && !c.eliminado).toList()
+          ..sort(
+            (a, b) => a.nombre.toLowerCase().compareTo(b.nombre.toLowerCase()),
+          );
     // Nunca se elige un cliente solo: hay que escogerlo (salvo el que se
     // acaba de crear aquí mismo).
     String? clienteId;
@@ -220,6 +221,11 @@ class _PedidosPageState extends State<PedidosPage> {
       return;
     }
     final cliente = store.negocio.cliente(clienteId)!;
+    // Pudo eliminarse desde otro equipo mientras el diálogo estaba abierto.
+    if (cliente.eliminado) {
+      aviso(context, '${cliente.nombre} fue eliminado; elige otro cliente');
+      return;
+    }
     // Repartidor sugerido según la zona del cliente.
     final sugerido = store.negocio.repartidores
         .where((u) => u.zona == cliente.zona)

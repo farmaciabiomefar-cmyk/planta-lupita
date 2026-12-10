@@ -40,6 +40,11 @@ class _VentaRutaPageState extends State<VentaRutaPage> {
       return;
     }
     final store = StoreScope.read(context);
+    if (store.negocio.cliente(_clienteId)?.eliminado ?? true) {
+      aviso(context, 'Ese cliente fue eliminado; elige otro');
+      setState(() => _clienteId = null);
+      return;
+    }
     final disponibles = store.negocio.sobrantesDe(hoy()).disponibles;
     if (disponibles < q) {
       aviso(
@@ -75,10 +80,15 @@ class _VentaRutaPageState extends State<VentaRutaPage> {
   @override
   Widget build(BuildContext context) {
     final n = StoreScope.of(context).negocio;
-    final clientes = n.clientes.where((c) => c.activo).toList()
+    final clientes = n.clientes.where((c) => c.activo && !c.eliminado).toList()
       ..sort(
         (a, b) => a.nombre.toLowerCase().compareTo(b.nombre.toLowerCase()),
       );
+    // Si el cliente elegido se eliminó o desactivó desde otro equipo, se
+    // quita la selección para que el selector no apunte a un cliente oculto.
+    if (_clienteId != null && !clientes.any((x) => x.id == _clienteId)) {
+      _clienteId = null;
+    }
     final c = n.cliente(_clienteId);
     final valor = c == null
         ? 0.0
@@ -98,6 +108,8 @@ class _VentaRutaPageState extends State<VentaRutaPage> {
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
+            // Se recrea cuando la selección cambia por fuera del selector.
+            key: ValueKey(_clienteId),
             initialValue: _clienteId,
             isExpanded: true,
             decoration: const InputDecoration(
