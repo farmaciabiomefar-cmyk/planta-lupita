@@ -97,9 +97,21 @@ class AppStore extends ChangeNotifier {
     firebaseDisponible = true;
     if (_sync == null && await Sincronizador.equipoConectadoAlAbrir()) {
       unawaited(_empezarSync());
+    } else if (_sync == null) {
+      // La sesión guardada del equipo puede llegar más tarde: en cuanto
+      // llegue, se empieza a sincronizar sin que nadie haga nada.
+      _esperaSesion ??= FirebaseAuth.instance.authStateChanges().listen((u) {
+        if (u != null && _sync == null) {
+          _esperaSesion?.cancel();
+          _esperaSesion = null;
+          unawaited(_empezarSync());
+        }
+      });
     }
     notifyListeners();
   }
+
+  StreamSubscription<User?>? _esperaSesion;
 
   Future<void> _empezarSync() async {
     final s = Sincronizador(
