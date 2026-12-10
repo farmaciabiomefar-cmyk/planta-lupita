@@ -376,4 +376,36 @@ void main() {
     expect(copia.pedido(p.id)!.modificadoPor, u.id);
     expect(copia.cliente(c.id)!.creadoPor, d);
   });
+
+  test('Eliminar cliente: solo Dueña, Administradora o Mantenimiento', () {
+    final n = Negocio.inicial();
+    final d = n.usuarios.first.id;
+    final dist = n.agregarUsuario(
+      d,
+      nombre: 'Dist',
+      rol: Rol.distribuidor,
+      pin: '1234',
+    );
+    final adm = n.agregarUsuario(
+      d,
+      nombre: 'Adm',
+      rol: Rol.administradora,
+      pin: '1234',
+    );
+    final c = n.agregarCliente(d, nombre: 'Lupe');
+    final p = n.crearPedido(d, clienteId: c.id, pollos: 2);
+    expect(n.puedeEliminarClientes(dist.id), isFalse);
+    expect(() => n.eliminarCliente(dist.id, c), throwsStateError);
+    // Con pedido sin entregar no se elimina.
+    expect(n.errorEliminarCliente(c), isNotNull);
+    n.anularPedido(d, p, 'prueba');
+    expect(n.errorEliminarCliente(c), isNull);
+    n.eliminarCliente(adm.id, c);
+    expect(c.eliminado, isTrue);
+    expect(c.activo, isFalse);
+    expect(n.clientes, contains(c));
+    expect(n.historial.last.que, contains('Cliente eliminado'));
+    // Se puede volver a importar un cliente con el mismo nombre.
+    expect(n.importarClientes(d, 'Lupe; 099; guayzimi'), 1);
+  });
 }

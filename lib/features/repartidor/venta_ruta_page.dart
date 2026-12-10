@@ -75,7 +75,7 @@ class _VentaRutaPageState extends State<VentaRutaPage> {
   @override
   Widget build(BuildContext context) {
     final n = StoreScope.of(context).negocio;
-    final clientes = n.clientes.where((c) => c.activo).toList()
+    final clientes = n.clientes.where((c) => c.activo && !c.eliminado).toList()
       ..sort(
         (a, b) => a.nombre.toLowerCase().compareTo(b.nombre.toLowerCase()),
       );

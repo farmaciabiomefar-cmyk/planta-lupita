@@ -198,6 +198,7 @@ class Cliente with Sellos {
     this.zona = Zona.guayzimi,
     this.notas = '',
     this.activo = true,
+    this.eliminado = false,
   });
 
   final String id;
@@ -207,6 +208,10 @@ class Cliente with Sellos {
   String notas;
   bool activo;
 
+  /// Eliminado de las listas. No se borra (queda en el historial y en sus
+  /// pedidos anteriores).
+  bool eliminado;
+
   void copiarDe(Cliente o) {
     copiarSellos(o);
     nombre = o.nombre;
@@ -214,6 +219,7 @@ class Cliente with Sellos {
     zona = o.zona;
     notas = o.notas;
     activo = o.activo;
+    eliminado = o.eliminado;
   }
 
   Map<String, Object?> toJson() => {
@@ -223,6 +229,7 @@ class Cliente with Sellos {
     'zona': zona.name,
     'notas': notas,
     'activo': activo,
+    'eliminado': eliminado,
     ...sellosJson,
   };
 
@@ -233,6 +240,7 @@ class Cliente with Sellos {
     zona: _enum(Zona.values, j['zona'], Zona.guayzimi),
     notas: j['notas'] as String? ?? '',
     activo: j['activo'] as bool? ?? true,
+    eliminado: j['eliminado'] == true,
   )..leerSellos(j);
 }
 

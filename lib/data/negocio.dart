@@ -231,6 +231,7 @@ class Negocio {
     required String notas,
     required bool activo,
   }) {
+    if (c.eliminado) throw StateError('El cliente está eliminado');
     String resumen(String n, String t, Zona z, String no, bool a) =>
         'nombre: $n, teléfono: $t, zona: ${z.nombre}, notas: $no, ${a ? 'activo' : 'desactivado'}';
     _anotar(
@@ -284,6 +285,52 @@ class Negocio {
 
   /// Importa una lista pegada: una línea por registro,
   /// "nombre; teléfono; zona" (zona: guayzimi o fuera). Devuelve cuántos agregó.
+  /// Solo la Dueña, la Administradora y Mantenimiento eliminan clientes.
+  bool puedeEliminarClientes(String por) {
+    final u = usuario(por);
+    return u != null &&
+        u.activo &&
+        (u.rol == Rol.dueno ||
+            u.rol == Rol.administradora ||
+            u.rol == Rol.mantenimiento);
+  }
+
+  /// Motivo por el que no se puede eliminar, o null si se puede.
+  String? errorEliminarCliente(Cliente c) {
+    if (c.eliminado) return 'El cliente ya está eliminado';
+    final deuda = deudaDe(c.id);
+    if (deuda > 0) {
+      return '${c.nombre} debe ${deuda.toStringAsFixed(2)} dólares; '
+          'cóbralo antes de eliminarlo';
+    }
+    if (vigentes.any((p) => p.clienteId == c.id && !p.entregado)) {
+      return '${c.nombre} tiene pedidos sin entregar; entrégalos o anúlalos antes';
+    }
+    return null;
+  }
+
+  /// Elimina un cliente de las listas. No se borra: queda en el historial y
+  /// sus pedidos anteriores siguen mostrando su nombre.
+  void eliminarCliente(String por, Cliente c) {
+    if (!puedeEliminarClientes(por)) {
+      throw StateError(
+        'Solo la Dueña o la Administradora pueden eliminar clientes',
+      );
+    }
+    final error = errorEliminarCliente(c);
+    if (error != null) throw StateError(error);
+    _anotar(
+      por,
+      'Cliente eliminado: ${c.nombre}',
+      '${c.nombre}, ${c.telefono}, ${c.zona.nombre}',
+      'eliminado',
+    );
+    c
+      ..eliminado = true
+      ..activo = false
+      ..sellarCambio(por);
+  }
+
   int importarClientes(String por, String texto) {
     var n = 0;
     for (final linea in texto.split('\n')) {
@@ -295,7 +342,8 @@ class Negocio {
       final zonaTxt = partes.length > 2 ? partes[2].toLowerCase() : '';
       final zona = zonaTxt.startsWith('f') ? Zona.fuera : Zona.guayzimi;
       final existe = clientes.any(
-        (c) => c.nombre.toLowerCase() == partes[0].toLowerCase(),
+        (c) =>
+            !c.eliminado && c.nombre.toLowerCase() == partes[0].toLowerCase(),
       );
       if (existe) continue;
       agregarCliente(
