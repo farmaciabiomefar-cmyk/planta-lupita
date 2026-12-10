@@ -51,10 +51,7 @@ class Sincronizador {
     if (!FirebaseConfig.configurado) return false;
     try {
       if (Firebase.apps.isEmpty) {
-        // Sin internet y sin la app guardada, esto podría quedarse
-        // esperando: entonces se trabaja con lo guardado en el equipo.
-        await Firebase.initializeApp(options: FirebaseConfig.opciones)
-            .timeout(const Duration(seconds: 10));
+        await Firebase.initializeApp(options: FirebaseConfig.opciones);
       }
       FirebaseFirestore.instance.settings = const Settings(
         persistenceEnabled: true,

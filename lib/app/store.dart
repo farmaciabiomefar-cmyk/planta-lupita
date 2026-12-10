@@ -71,15 +71,34 @@ class AppStore extends ChangeNotifier {
       store.pendientes = Pendientes();
     }
     if (FirebaseConfig.configurado) {
-      store.firebaseDisponible = await Sincronizador.iniciarFirebase();
-      if (store.firebaseDisponible &&
-          await Sincronizador.equipoConectadoAlAbrir()) {
-        // La app se abre ya con lo guardado en el equipo; la sincronización
-        // sigue sola por detrás (sin señal, se reintenta cada 30 segundos).
-        unawaited(store._empezarSync());
+      // Si Firebase tarda (señal lenta), la app abre igual con lo guardado
+      // en el equipo y la sincronización empieza sola cuando termine.
+      final inicio = Sincronizador.iniciarFirebase();
+      final listo = await Future.any<bool?>([
+        inicio,
+        Future<bool?>.delayed(const Duration(seconds: 8)),
+      ]);
+      if (listo == null) {
+        unawaited(
+          inicio.then((ok) {
+            if (ok) store._firebaseListo();
+          }),
+        );
+      } else if (listo) {
+        await store._firebaseListo();
       }
     }
     return store;
+  }
+
+  /// Firebase ya inició: si el equipo está conectado, empieza a sincronizar
+  /// por detrás (sin señal, se reintenta cada 30 segundos).
+  Future<void> _firebaseListo() async {
+    firebaseDisponible = true;
+    if (_sync == null && await Sincronizador.equipoConectadoAlAbrir()) {
+      unawaited(_empezarSync());
+    }
+    notifyListeners();
   }
 
   Future<void> _empezarSync() async {
