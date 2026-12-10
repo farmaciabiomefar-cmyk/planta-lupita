@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:firebase_auth/firebase_auth.dart';
@@ -70,15 +71,56 @@ class AppStore extends ChangeNotifier {
       store.pendientes = Pendientes();
     }
     if (FirebaseConfig.configurado) {
-      store.firebaseDisponible = await Sincronizador.iniciarFirebase();
-      if (store.firebaseDisponible && Sincronizador.equipoConectado) {
-        await store._empezarSync();
+      // Si Firebase tarda (señal lenta), la app abre igual con lo guardado
+      // en el equipo y la sincronización empieza sola cuando termine.
+      final inicio = Sincronizador.iniciarFirebase();
+      final listo = await Future.any<bool?>([
+        inicio,
+        Future<bool?>.delayed(const Duration(seconds: 8)),
+      ]);
+      if (listo == null) {
+        unawaited(
+          inicio.then((ok) {
+            if (ok) store._firebaseListo();
+          }),
+        );
+      } else if (listo) {
+        await store._firebaseListo();
       }
     }
     return store;
   }
 
-  Future<void> _empezarSync() async {
+  /// Firebase ya inició: si el equipo está conectado, empieza a sincronizar
+  /// por detrás (sin señal, se reintenta cada 30 segundos).
+  Future<void> _firebaseListo() async {
+    firebaseDisponible = true;
+    if (_sync == null && await Sincronizador.equipoConectadoAlAbrir()) {
+      unawaited(_empezarSync());
+    } else if (_sync == null) {
+      // La sesión guardada del equipo puede llegar más tarde: en cuanto
+      // llegue, se empieza a sincronizar sin que nadie haga nada.
+      _esperaSesion ??= FirebaseAuth.instance.authStateChanges().listen((u) {
+        if (u != null && _sync == null) {
+          _esperaSesion?.cancel();
+          _esperaSesion = null;
+          unawaited(_empezarSync());
+        }
+      });
+    }
+    notifyListeners();
+  }
+
+  StreamSubscription<User?>? _esperaSesion;
+
+  /// Arranca la sincronización una sola vez, la pida quien la pida
+  /// (apertura, sesión recuperada tarde o 'Conectar este equipo').
+  Future<void> _empezarSync() => _inicioSync ??= _crearSync();
+  Future<void>? _inicioSync;
+
+  Future<void> _crearSync() async {
+    _esperaSesion?.cancel();
+    _esperaSesion = null;
     final s = Sincronizador(
       negocio: () => negocio,
       pendientes: pendientes,
