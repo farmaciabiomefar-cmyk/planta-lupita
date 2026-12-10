@@ -108,18 +108,22 @@ mixin Sellos {
     modificadoPor = por;
   }
 
+  // Fecha y autor del último cambio viajan en UN solo campo
+  // ("fecha|usuario") para que la sincronización nunca los separe.
   Map<String, Object?> get sellosJson => {
     'creado': creado?.toIso8601String(),
     'creadoPor': creadoPor,
-    'modificado': modificado?.toIso8601String(),
-    'modificadoPor': modificadoPor,
+    'ultimoCambio': modificado == null
+        ? null
+        : '${modificado!.toIso8601String()}|${modificadoPor ?? ''}',
   };
 
   void leerSellos(Map<String, dynamic> j) {
     creado = DateTime.tryParse(j['creado'] as String? ?? '');
     creadoPor = j['creadoPor'] as String?;
-    modificado = DateTime.tryParse(j['modificado'] as String? ?? '');
-    modificadoPor = j['modificadoPor'] as String?;
+    final u = (j['ultimoCambio'] as String? ?? '').split('|');
+    modificado = DateTime.tryParse(u.first);
+    modificadoPor = u.length > 1 && u[1].isNotEmpty ? u[1] : null;
   }
 
   void copiarSellos(Sellos o) {
