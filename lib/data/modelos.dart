@@ -87,7 +87,50 @@ T _enum<T extends Enum>(List<T> values, Object? name, T defecto) {
   return defecto;
 }
 
-class Usuario {
+/// Cuándo y quién agregó un registro, y cuándo y quién lo cambió por
+/// última vez. Se muestra en las listas de todos los apartados.
+mixin Sellos {
+  DateTime? creado;
+  String? creadoPor;
+  DateTime? modificado;
+  String? modificadoPor;
+
+  void sellarAlta(String por) {
+    final t = DateTime.now();
+    creado = t;
+    creadoPor = por;
+    modificado = t;
+    modificadoPor = por;
+  }
+
+  void sellarCambio(String por) {
+    modificado = DateTime.now();
+    modificadoPor = por;
+  }
+
+  Map<String, Object?> get sellosJson => {
+    'creado': creado?.toIso8601String(),
+    'creadoPor': creadoPor,
+    'modificado': modificado?.toIso8601String(),
+    'modificadoPor': modificadoPor,
+  };
+
+  void leerSellos(Map<String, dynamic> j) {
+    creado = DateTime.tryParse(j['creado'] as String? ?? '');
+    creadoPor = j['creadoPor'] as String?;
+    modificado = DateTime.tryParse(j['modificado'] as String? ?? '');
+    modificadoPor = j['modificadoPor'] as String?;
+  }
+
+  void copiarSellos(Sellos o) {
+    creado = o.creado;
+    creadoPor = o.creadoPor;
+    modificado = o.modificado;
+    modificadoPor = o.modificadoPor;
+  }
+}
+
+class Usuario with Sellos {
   Usuario({
     required this.id,
     required this.nombre,
@@ -110,6 +153,7 @@ class Usuario {
 
   /// Copia los datos de otra versión del mismo usuario (de otro equipo).
   void copiarDe(Usuario o) {
+    copiarSellos(o);
     nombre = o.nombre;
     rol = o.rol;
     pin = o.pin;
@@ -126,6 +170,7 @@ class Usuario {
     'zona': zona?.name,
     'activo': activo,
     'debeCambiarPin': debeCambiarPin,
+    ...sellosJson,
   };
 
   factory Usuario.fromJson(Map<String, dynamic> j) => Usuario(
@@ -138,10 +183,10 @@ class Usuario {
         : _enum(Zona.values, j['zona'], Zona.guayzimi),
     activo: j['activo'] as bool? ?? true,
     debeCambiarPin: j['debeCambiarPin'] as bool? ?? false,
-  );
+  )..leerSellos(j);
 }
 
-class Cliente {
+class Cliente with Sellos {
   Cliente({
     required this.id,
     required this.nombre,
@@ -159,6 +204,7 @@ class Cliente {
   bool activo;
 
   void copiarDe(Cliente o) {
+    copiarSellos(o);
     nombre = o.nombre;
     telefono = o.telefono;
     zona = o.zona;
@@ -173,6 +219,7 @@ class Cliente {
     'zona': zona.name,
     'notas': notas,
     'activo': activo,
+    ...sellosJson,
   };
 
   factory Cliente.fromJson(Map<String, dynamic> j) => Cliente(
@@ -182,10 +229,10 @@ class Cliente {
     zona: _enum(Zona.values, j['zona'], Zona.guayzimi),
     notas: j['notas'] as String? ?? '',
     activo: j['activo'] as bool? ?? true,
-  );
+  )..leerSellos(j);
 }
 
-class Proveedor {
+class Proveedor with Sellos {
   Proveedor({required this.id, required this.nombre, this.telefono = ''});
 
   final String id;
@@ -193,6 +240,7 @@ class Proveedor {
   String telefono;
 
   void copiarDe(Proveedor o) {
+    copiarSellos(o);
     nombre = o.nombre;
     telefono = o.telefono;
   }
@@ -201,13 +249,14 @@ class Proveedor {
     'id': id,
     'nombre': nombre,
     'telefono': telefono,
+    ...sellosJson,
   };
 
   factory Proveedor.fromJson(Map<String, dynamic> j) => Proveedor(
     id: j['id'] as String,
     nombre: j['nombre'] as String,
     telefono: j['telefono'] as String? ?? '',
-  );
+  )..leerSellos(j);
 }
 
 class Precios {
@@ -336,7 +385,7 @@ class Movimiento {
   );
 }
 
-class Pedido {
+class Pedido with Sellos {
   Pedido({
     required this.id,
     required this.numero,
@@ -387,6 +436,7 @@ class Pedido {
   );
 
   void copiarDe(Pedido o) {
+    copiarSellos(o);
     clienteId = o.clienteId;
     pollos = o.pollos;
     librasPollo = o.librasPollo;
@@ -422,6 +472,7 @@ class Pedido {
     'notas': notas,
     'anulado': anulado,
     'motivoAnulacion': motivoAnulacion,
+    ...sellosJson,
   };
 
   factory Pedido.fromJson(Map<String, dynamic> j) => Pedido(
@@ -447,7 +498,7 @@ class Pedido {
     notas: j['notas'] as String? ?? '',
     anulado: j['anulado'] == true,
     motivoAnulacion: j['motivoAnulacion'] as String? ?? '',
-  );
+  )..leerSellos(j);
 }
 
 class Pago {

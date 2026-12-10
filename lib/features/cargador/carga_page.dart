@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/sellos.dart';
 import '../../app/formato.dart';
 import '../../app/store.dart';
 import '../../app/widgets.dart';
@@ -109,7 +110,7 @@ class _CargaPageState extends State<CargaPage> {
               leading: const Icon(Icons.fire_truck),
               title: Text('${m.cantidad} pollos'),
               subtitle: Text(
-                '${hora(m.creado)} · ${n.nombreUsuario(m.usuarioId)}',
+                '${fechaHora(m.creado)} · ${n.nombreUsuario(m.usuarioId)}',
               ),
             ),
           if (cargas.isNotEmpty)

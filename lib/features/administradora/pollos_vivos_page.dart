@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/sellos.dart';
 import '../../app/formato.dart';
 import '../../app/store.dart';
 import '../../app/widgets.dart';
@@ -85,7 +86,7 @@ class PollosVivosPage extends StatelessWidget {
                 _ => 'Faenados: ${m.cantidad}',
               }),
               subtitle: Text(
-                '${hora(m.creado)} · ${n.nombreUsuario(m.usuarioId)}',
+                '${fechaHora(m.creado)} · ${n.nombreUsuario(m.usuarioId)}',
               ),
             ),
         ],

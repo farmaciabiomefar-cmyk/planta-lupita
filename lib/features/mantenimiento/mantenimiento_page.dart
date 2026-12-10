@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../app/sellos.dart';
 import '../../app/anular.dart';
 import '../../app/formato.dart';
 import '../../app/store.dart';
@@ -98,11 +99,15 @@ class _MantenimientoPageState extends State<MantenimientoPage> {
               leading: Icon(u.activo ? Icons.person : Icons.person_off),
               title: Text(u.nombre),
               subtitle: Text(
-                [
-                  u.rol.nombre,
-                  if (n.debeCambiarPin(u)) 'debe cambiar PIN',
-                  if (!u.activo) 'desactivado',
-                ].join(' · '),
+                conSello(
+                  [
+                    u.rol.nombre,
+                    if (n.debeCambiarPin(u)) 'debe cambiar PIN',
+                    if (!u.activo) 'desactivado',
+                  ].join(' · '),
+                  n,
+                  u,
+                ),
               ),
               trailing: u.id == store.uid
                   ? null
@@ -151,9 +156,13 @@ class _MantenimientoPageState extends State<MantenimientoPage> {
                 '#${p.numero} · ${n.nombreCliente(p.clienteId)} · ${fechaCorta(p.fecha)}',
               ),
               subtitle: Text(
-                '${p.pollos} pollos · ${lb(p.librasPollo)} · ${dinero(p.valor)}'
-                '${p.entregado ? ' · entregado' : ''}'
-                '${p.anulado ? ' · ANULADO: ${p.motivoAnulacion}' : ''}',
+                conSello(
+                  '${p.pollos} pollos · ${lb(p.librasPollo)} · ${dinero(p.valor)}'
+                  '${p.entregado ? ' · entregado' : ''}'
+                  '${p.anulado ? ' · ANULADO: ${p.motivoAnulacion}' : ''}',
+                  n,
+                  p,
+                ),
               ),
               trailing: p.anulado
                   ? null

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/sellos.dart';
 import '../../app/anular.dart';
 import '../../app/formato.dart';
 import '../../app/store.dart';
@@ -361,7 +362,11 @@ class _EntregaPageState extends State<EntregaPage> {
               ListTile(
                 title: Text('Pedido #${x.numero} · ${fechaCorta(x.fecha)}'),
                 subtitle: Text(
-                  'Valor ${dinero(x.valor)} · abonado ${dinero(n.pagadoDe(x))}',
+                  conSello(
+                    'Valor ${dinero(x.valor)} · abonado ${dinero(n.pagadoDe(x))}',
+                    n,
+                    x,
+                  ),
                 ),
                 trailing: FilledButton.tonal(
                   onPressed: () => _cobrarAnterior(x),

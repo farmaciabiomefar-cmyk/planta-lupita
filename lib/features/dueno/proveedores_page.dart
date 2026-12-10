@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/sellos.dart';
 import '../../app/store.dart';
 import '../../app/widgets.dart';
 import '../../data/modelos.dart';
@@ -36,7 +37,9 @@ class ProveedoresPage extends StatelessWidget {
                   ListTile(
                     leading: const Icon(Icons.agriculture),
                     title: Text(p.nombre),
-                    subtitle: p.telefono.isEmpty ? null : Text(p.telefono),
+                    subtitle: conSello(p.telefono, n, p).isEmpty
+                        ? null
+                        : Text(conSello(p.telefono, n, p)),
                     onTap: () => _editar(context, p),
                   ),
               ],
