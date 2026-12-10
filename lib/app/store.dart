@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:firebase_auth/firebase_auth.dart';
@@ -71,8 +72,11 @@ class AppStore extends ChangeNotifier {
     }
     if (FirebaseConfig.configurado) {
       store.firebaseDisponible = await Sincronizador.iniciarFirebase();
-      if (store.firebaseDisponible && Sincronizador.equipoConectado) {
-        await store._empezarSync();
+      if (store.firebaseDisponible &&
+          await Sincronizador.equipoConectadoAlAbrir()) {
+        // La app se abre ya con lo guardado en el equipo; la sincronización
+        // sigue sola por detrás (sin señal, se reintenta cada 30 segundos).
+        unawaited(store._empezarSync());
       }
     }
     return store;

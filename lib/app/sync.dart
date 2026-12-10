@@ -51,7 +51,10 @@ class Sincronizador {
     if (!FirebaseConfig.configurado) return false;
     try {
       if (Firebase.apps.isEmpty) {
-        await Firebase.initializeApp(options: FirebaseConfig.opciones);
+        // Sin internet y sin la app guardada, esto podría quedarse
+        // esperando: entonces se trabaja con lo guardado en el equipo.
+        await Firebase.initializeApp(options: FirebaseConfig.opciones)
+            .timeout(const Duration(seconds: 10));
       }
       FirebaseFirestore.instance.settings = const Settings(
         persistenceEnabled: true,
@@ -67,13 +70,34 @@ class Sincronizador {
   static bool get equipoConectado =>
       Firebase.apps.isNotEmpty && FirebaseAuth.instance.currentUser != null;
 
+  /// Al abrir la app, la sesión del equipo se recupera de lo guardado (no
+  /// necesita internet), pero en la web tarda un instante: se espera un
+  /// poco antes de decidir que el equipo no está conectado.
+  static Future<bool> equipoConectadoAlAbrir() async {
+    if (Firebase.apps.isEmpty) return false;
+    final auth = FirebaseAuth.instance;
+    if (auth.currentUser != null) return true;
+    try {
+      final u = await auth.authStateChanges().first.timeout(
+        const Duration(seconds: 5),
+      );
+      return u != null;
+    } catch (_) {
+      return auth.currentUser != null;
+    }
+  }
+
   Future<void> empezar() async {
     final db = _db = FirebaseFirestore.instance;
     final n = _negocio();
     try {
       final servidor = <String, Map<String, dynamic>>{};
       for (final col in Negocio.colecciones) {
-        final q = await db.collection(col).get();
+        // Del servidor (sin señal falla al instante y se reintenta luego;
+        // mientras tanto se trabaja con lo guardado en el equipo).
+        final q = await db
+            .collection(col)
+            .get(const GetOptions(source: Source.server));
         for (final d in q.docs) {
           servidor['$col/${d.id}'] = d.data();
         }
@@ -143,7 +167,14 @@ class Sincronizador {
   Timer? _reintento;
 
   void _fallo(Object e) {
-    error = 'No se pudo sincronizar: $e';
+    final texto = '$e'.toLowerCase();
+    error =
+        texto.contains('offline') ||
+            texto.contains('unavailable') ||
+            texto.contains('network')
+        ? 'Sin conexión. Todo se guarda en este equipo y se enviará solo '
+              'cuando haya internet.'
+        : 'No se pudo sincronizar: $e';
     debugPrint(error);
     _avisar();
     // Si la conexión inicial falló, se reintenta sola cada 30 segundos.

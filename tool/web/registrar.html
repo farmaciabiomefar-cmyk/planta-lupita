@@ -1,0 +1,19 @@
+<script>
+  // Guarda la app en el equipo para que abra sin internet.
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('flutter_service_worker.js?v=__VERSION__');
+      function avisar() {
+        var urls = performance.getEntriesByType('resource').map(function (e) {
+          return e.name;
+        });
+        navigator.serviceWorker.ready.then(function (r) {
+          if (r.active) r.active.postMessage({ guardar: urls });
+        });
+      }
+      setTimeout(avisar, 8000);
+      setTimeout(avisar, 30000);
+      setTimeout(avisar, 120000);
+    });
+  }
+</script>
