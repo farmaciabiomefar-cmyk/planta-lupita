@@ -1,0 +1,125 @@
+import 'package:flutter/material.dart';
+
+import '../data/modelos.dart';
+import 'formato.dart';
+import 'store.dart';
+import 'widgets.dart';
+
+/// Pantalla que reemplaza a la de un pedido anulado (por ejemplo, si lo
+/// anularon desde otro equipo mientras estaba abierto). Si se le llegó a
+/// cobrar sin conexión, permite registrar la devolución del dinero.
+Widget pedidoAnulado(Pedido p) => _PedidoAnulado(p);
+
+class _PedidoAnulado extends StatelessWidget {
+  const _PedidoAnulado(this.p);
+
+  final Pedido p;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = StoreScope.of(context);
+    final cobrado = store.negocio.excedenteDe(p);
+    return Scaffold(
+      appBar: AppBar(title: Text('Pedido #${p.numero}')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(
+            'Este pedido está anulado: ${p.motivoAnulacion}\n'
+            'Ya no cuenta en el stock, el reparto, las deudas ni los reportes. '
+            'Queda guardado en el historial.',
+          ),
+          if (cobrado > 0) ...[
+            const SizedBox(height: 16),
+            Card(
+              color: Theme.of(context).colorScheme.errorContainer,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(
+                  'Se cobraron ${dinero(cobrado)} en este pedido anulado. '
+                  'Hay que devolvérselos al cliente.',
+                ),
+              ),
+            ),
+            FilledButton(
+              onPressed: () async {
+                if (!await confirmar(
+                  context,
+                  'Devolver dinero',
+                  'Se registra que se devolvieron ${dinero(cobrado)} al cliente. '
+                      'Los cobros originales quedan en el historial.',
+                )) {
+                  return;
+                }
+                store.hacer(
+                  (n) => n.devolverExcedente(store.uid, p, FormaPago.efectivo),
+                );
+                if (context.mounted) aviso(context, 'Devolución registrada');
+              },
+              child: const Text('Devolver al cliente'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Pide el motivo y anula el pedido. Devuelve true si se anuló.
+Future<bool> anularPedido(BuildContext context, Pedido p) async {
+  final store = StoreScope.read(context);
+  final error = store.negocio.errorAnular(p);
+  if (error != null) {
+    aviso(context, error);
+    return false;
+  }
+  final motivo = TextEditingController();
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: Text('Anular pedido #${p.numero}'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            '${store.negocio.nombreCliente(p.clienteId)} · ${p.pollos} pollos.\n'
+            'No se borra: deja de contar y queda en el historial.',
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: motivo,
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: 'Motivo (obligatorio)',
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(c, false),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(c, true),
+          child: const Text('Anular'),
+        ),
+      ],
+    ),
+  );
+  if (ok != true || !context.mounted) return false;
+  if (motivo.text.trim().isEmpty) {
+    aviso(context, 'Escribe el motivo');
+    return false;
+  }
+  // Puede haber cambiado mientras el diálogo estaba abierto.
+  final error2 = store.negocio.errorAnular(p);
+  if (error2 != null) {
+    aviso(context, error2);
+    return false;
+  }
+  store.hacer((n) => n.anularPedido(store.uid, p, motivo.text));
+  if (!p.anulado) return false;
+  aviso(context, 'Pedido #${p.numero} anulado');
+  return true;
+}

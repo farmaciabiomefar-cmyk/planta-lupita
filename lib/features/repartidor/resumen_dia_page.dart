@@ -19,7 +19,7 @@ class ResumenDiaPage extends StatelessWidget {
       hasta: f,
       repartidorId: esRepartidor ? store.uid : null,
     );
-    final entregados = n.pedidos
+    final entregados = n.vigentes
         .where(
           (p) =>
               p.entregado &&

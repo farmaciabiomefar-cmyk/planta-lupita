@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../app/anular.dart';
 import '../../app/formato.dart';
 import '../../app/store.dart';
 import '../../app/widgets.dart';
@@ -132,7 +133,7 @@ class _MantenimientoPageState extends State<MantenimientoPage> {
                       child: const Text('Restablecer PIN'),
                     ),
             ),
-          const Titulo('Corregir pedidos (incluso entregados)'),
+          const Titulo('Corregir o anular pedidos (incluso entregados)'),
           TextField(
             decoration: const InputDecoration(
               prefixIcon: Icon(Icons.search),
@@ -151,10 +152,17 @@ class _MantenimientoPageState extends State<MantenimientoPage> {
               ),
               subtitle: Text(
                 '${p.pollos} pollos · ${lb(p.librasPollo)} · ${dinero(p.valor)}'
-                '${p.entregado ? ' · entregado' : ''}',
+                '${p.entregado ? ' · entregado' : ''}'
+                '${p.anulado ? ' · ANULADO: ${p.motivoAnulacion}' : ''}',
               ),
-              trailing: const Icon(Icons.edit),
-              onTap: () => _corregir(context, p),
+              trailing: p.anulado
+                  ? null
+                  : IconButton(
+                      tooltip: 'Anular pedido',
+                      icon: const Icon(Icons.block),
+                      onPressed: () => anularPedido(context, p),
+                    ),
+              onTap: p.anulado ? null : () => _corregir(context, p),
             ),
           if (encontrados.length > _mostrar)
             TextButton(

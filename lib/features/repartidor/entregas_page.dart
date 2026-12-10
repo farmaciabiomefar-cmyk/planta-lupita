@@ -31,7 +31,7 @@ class _EntregasPageState extends State<EntregasPage> {
     bool porAtender(Pedido p) =>
         p.fecha == f ||
         (p.fecha.compareTo(f) < 0 && (!p.entregado || n.saldoDe(p) > 0));
-    final lista = n.pedidos.where((p) => mio(p) && porAtender(p)).toList()
+    final lista = n.vigentes.where((p) => mio(p) && porAtender(p)).toList()
       ..sort((a, b) {
         if (a.entregado != b.entregado) return a.entregado ? 1 : -1;
         final fe = a.fecha.compareTo(b.fecha);
