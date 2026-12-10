@@ -114,6 +114,7 @@ class PollosVivosPage extends StatelessWidget {
                 )
               else
                 DropdownButtonFormField<String>(
+                  isExpanded: true,
                   initialValue: proveedorId,
                   decoration: const InputDecoration(
                     labelText: 'Proveedor',
@@ -180,6 +181,7 @@ class PollosVivosPage extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               DropdownButtonFormField<String>(
+                isExpanded: true,
                 initialValue: motivo,
                 decoration: const InputDecoration(labelText: 'Motivo'),
                 items: [
