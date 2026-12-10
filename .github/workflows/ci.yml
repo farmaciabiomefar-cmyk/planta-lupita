@@ -90,6 +90,7 @@ jobs:
       # La app compara su versión con este archivo para avisar que hay una nueva.
       - run: printf '%s' '${{ github.sha }}' > build/web/app_version.txt
       # Guarda la app en el equipo para abrir sin internet.
+      - run: node tool/web/probar_sw.js
       - run: bash tool/web_sin_conexion.sh build/web ${{ github.sha }}
       - uses: actions/upload-artifact@v4
         with:

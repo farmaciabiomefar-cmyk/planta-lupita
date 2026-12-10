@@ -32,14 +32,21 @@ self.addEventListener('install', (e) => {
     const viejas = (await caches.keys()).filter(
       (k) => k.startsWith('lupita-app-') && k !== CACHE,
     );
-    // Lo esencial se descarga; el resto se copia si una versión anterior
-    // ya lo tenía con el mismo contenido.
-    await Promise.all(PRECARGA.map((r) => copiarODescargar(cache, r, viejas, true)));
-    await Promise.all(
-      Object.keys(ARCHIVOS)
-        .filter((r) => !PRECARGA.includes(r))
-        .map((r) => copiarODescargar(cache, r, viejas, false).catch(() => {})),
+    // Variantes del motor gráfico que este equipo ya usaba (con cualquier
+    // versión): se guardan también, para que la versión nueva abra sin
+    // internet. Las que nunca usó no se descargan.
+    const usadas = new Set();
+    for (const v of viejas) {
+      for (const req of await (await caches.open(v)).keys()) {
+        usadas.add(rutaDe(new URL(req.url)));
+      }
+    }
+    // Lo esencial y lo que el equipo usaba se descarga (o se copia si una
+    // versión anterior ya lo tenía con el mismo contenido) ANTES de activar.
+    const necesarias = Object.keys(ARCHIVOS).filter(
+      (r) => PRECARGA.includes(r) || usadas.has(r),
     );
+    await Promise.all(necesarias.map((r) => copiarODescargar(cache, r, viejas, true)));
     await self.skipWaiting();
   })());
 });
