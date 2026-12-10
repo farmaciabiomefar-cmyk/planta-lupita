@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/sellos.dart';
 import '../../app/formato.dart';
 import '../../app/store.dart';
 import '../../app/widgets.dart';
@@ -70,10 +71,14 @@ class _ClientesPageState extends State<ClientesPage> {
                           ),
                           title: Text(c.nombre),
                           subtitle: Text(
-                            [
-                              c.zona.nombre,
-                              if (c.telefono.isNotEmpty) c.telefono,
-                            ].join(' · '),
+                            conSello(
+                              [
+                                c.zona.nombre,
+                                if (c.telefono.isNotEmpty) c.telefono,
+                              ].join(' · '),
+                              n,
+                              c,
+                            ),
                           ),
                           trailing: n.deudaDe(c.id) > 0
                               ? Text(

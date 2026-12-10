@@ -351,4 +351,29 @@ void main() {
     expect(n.excedenteDe(p), 0);
     expect(n.pedidosConExcedente(), isEmpty);
   });
+
+  test('Cada registro guarda cuándo y quién lo agregó y lo cambió', () {
+    final n = Negocio.inicial();
+    final d = n.usuarios.first.id;
+    final c = n.agregarCliente(d, nombre: 'Lupe');
+    expect(c.creado, isNotNull);
+    expect(c.creadoPor, d);
+    final u = n.agregarUsuario(
+      d,
+      nombre: 'Carlos',
+      rol: Rol.repartidor,
+      pin: '1234',
+    );
+    final p = n.crearPedido(d, clienteId: c.id, pollos: 3);
+    expect(p.creado, isNotNull);
+    n.repartir(u.id, p, pollos: 3, librasPollo: 10, librasMenudencia: 0);
+    expect(p.modificadoPor, u.id);
+    expect(p.creadoPor, d);
+    n.cambiarMiPin(u, '5821');
+    expect(u.modificadoPor, u.id);
+    final copia = Negocio.desdeJson(n.serializar());
+    expect(copia.pedido(p.id)!.creado, p.creado);
+    expect(copia.pedido(p.id)!.modificadoPor, u.id);
+    expect(copia.cliente(c.id)!.creadoPor, d);
+  });
 }

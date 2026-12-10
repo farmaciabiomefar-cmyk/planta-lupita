@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/sellos.dart';
 import '../../app/formato.dart';
 import '../../app/store.dart';
 import '../../app/widgets.dart';
@@ -90,14 +91,18 @@ class _PedidosPageState extends State<PedidosPage> {
                 leading: CircleAvatar(child: Text('${p.numero}')),
                 title: Text(n.nombreCliente(p.clienteId)),
                 subtitle: Text(
-                  [
-                    '${p.pollos} pollos',
-                    if (p.librasPollo > 0) lb(p.librasPollo),
-                    if (p.librasMenudencia > 0)
-                      'menudencia ${lb(p.librasMenudencia)}',
-                    'Repartidor: ${p.repartidorId == null ? 'sin asignar' : n.nombreUsuario(p.repartidorId)}',
-                    p.origen.nombre,
-                  ].join(' · '),
+                  conSello(
+                    [
+                      '${p.pollos} pollos',
+                      if (p.librasPollo > 0) lb(p.librasPollo),
+                      if (p.librasMenudencia > 0)
+                        'menudencia ${lb(p.librasMenudencia)}',
+                      'Repartidor: ${p.repartidorId == null ? 'sin asignar' : n.nombreUsuario(p.repartidorId)}',
+                      p.origen.nombre,
+                    ].join(' · '),
+                    n,
+                    p,
+                  ),
                 ),
                 trailing: Column(
                   mainAxisAlignment: MainAxisAlignment.center,

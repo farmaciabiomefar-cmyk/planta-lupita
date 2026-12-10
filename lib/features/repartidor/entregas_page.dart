@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/sellos.dart';
 import '../../app/formato.dart';
 import '../../app/store.dart';
 import '../../app/widgets.dart';
@@ -84,13 +85,17 @@ class _EntregasPageState extends State<EntregasPage> {
                 ),
                 title: Text(n.nombreCliente(p.clienteId)),
                 subtitle: Text(
-                  [
-                    '#${p.numero}',
-                    if (p.fecha != f) 'del ${fechaCorta(p.fecha)}',
-                    '${p.pollos} pollos',
-                    if (p.librasPollo > 0) lb(p.librasPollo),
-                    if (!esRepartidor) n.nombreUsuario(p.repartidorId),
-                  ].join(' · '),
+                  conSello(
+                    [
+                      '#${p.numero}',
+                      if (p.fecha != f) 'del ${fechaCorta(p.fecha)}',
+                      '${p.pollos} pollos',
+                      if (p.librasPollo > 0) lb(p.librasPollo),
+                      if (!esRepartidor) n.nombreUsuario(p.repartidorId),
+                    ].join(' · '),
+                    n,
+                    p,
+                  ),
                 ),
                 trailing: Column(
                   mainAxisAlignment: MainAxisAlignment.center,

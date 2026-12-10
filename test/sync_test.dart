@@ -147,4 +147,27 @@ void main() {
       expect(n.saldoDe(p2), 30);
     },
   );
+
+  test('Fecha y autor del último cambio se sincronizan juntos', () {
+    final a = Negocio.inicial();
+    final d = a.usuarios.first.id;
+    final c = a.agregarCliente(d, nombre: 'Lupe');
+    final pa = Pendientes();
+    final antes = a.documentos();
+    // El mismo autor vuelve a editar: igual se envía fecha+autor juntos.
+    a.editarCliente(
+      d,
+      c,
+      nombre: 'Lupe M',
+      telefono: '',
+      zona: c.zona,
+      notas: '',
+      activo: true,
+    );
+    final campos = pa..marcar(antes, a.documentos());
+    expect(campos.campos['clientes/${c.id}'], contains('ultimoCambio'));
+    final doc = a.documento('clientes/${c.id}')!;
+    expect(doc['ultimoCambio'], endsWith('|$d'));
+    expect(doc.containsKey('modificadoPor'), isFalse);
+  });
 }

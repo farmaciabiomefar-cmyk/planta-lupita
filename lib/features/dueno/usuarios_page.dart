@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/sellos.dart';
 import '../../app/store.dart';
 import '../../app/widgets.dart';
 import '../../data/modelos.dart';
@@ -24,11 +25,15 @@ class UsuariosPage extends StatelessWidget {
               leading: Icon(u.activo ? Icons.person : Icons.person_off),
               title: Text(u.nombre),
               subtitle: Text(
-                [
-                  u.rol.nombre,
-                  if (u.zona != null) u.zona!.nombre,
-                  if (!u.activo) 'Desactivado',
-                ].join(' · '),
+                conSello(
+                  [
+                    u.rol.nombre,
+                    if (u.zona != null) u.zona!.nombre,
+                    if (!u.activo) 'Desactivado',
+                  ].join(' · '),
+                  n,
+                  u,
+                ),
               ),
               onTap: () => _editar(context, u),
             ),

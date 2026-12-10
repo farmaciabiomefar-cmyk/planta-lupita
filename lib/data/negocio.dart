@@ -106,7 +106,8 @@ class Negocio {
     if (error != null) throw ArgumentError(error);
     u
       ..pin = nuevo
-      ..debeCambiarPin = false;
+      ..debeCambiarPin = false
+      ..sellarCambio(u.id);
     _anotar(u.id, 'PIN cambiado por ${u.nombre}');
   }
 
@@ -165,6 +166,7 @@ class Negocio {
       // Un PIN puesto por otra persona es temporal.
       debeCambiarPin: true,
     );
+    u.sellarAlta(por);
     usuarios.add(u);
     _anotar(por, 'Usuario creado: ${u.nombre} (${rol.nombre})');
     return u;
@@ -196,7 +198,8 @@ class Negocio {
       ..debeCambiarPin = u.pin != pin && u.id != por ? true : u.debeCambiarPin
       ..pin = pin
       ..zona = zona
-      ..activo = activo;
+      ..activo = activo
+      ..sellarCambio(por);
   }
 
   Cliente agregarCliente(
@@ -213,6 +216,7 @@ class Negocio {
       zona: zona,
       notas: notas.trim(),
     );
+    c.sellarAlta(por);
     clientes.add(c);
     _anotar(por, 'Cliente creado: ${c.nombre}');
     return c;
@@ -240,7 +244,8 @@ class Negocio {
       ..telefono = telefono.trim()
       ..zona = zona
       ..notas = notas.trim()
-      ..activo = activo;
+      ..activo = activo
+      ..sellarCambio(por);
   }
 
   Proveedor agregarProveedor(
@@ -253,6 +258,7 @@ class Negocio {
       nombre: nombre.trim(),
       telefono: telefono.trim(),
     );
+    p.sellarAlta(por);
     proveedores.add(p);
     _anotar(por, 'Proveedor creado: ${p.nombre}');
     return p;
@@ -272,7 +278,8 @@ class Negocio {
     );
     p
       ..nombre = nombre.trim()
-      ..telefono = telefono.trim();
+      ..telefono = telefono.trim()
+      ..sellarCambio(por);
   }
 
   /// Importa una lista pegada: una línea por registro,
@@ -463,7 +470,8 @@ class Negocio {
     );
     p
       ..anulado = true
-      ..motivoAnulacion = m;
+      ..motivoAnulacion = m
+      ..sellarCambio(por);
   }
 
   Pedido crearPedido(
@@ -494,6 +502,7 @@ class Negocio {
       repartidorId: repartidorId,
       notas: notas,
     );
+    p.sellarAlta(por);
     pedidos.add(p);
     _anotar(
       por,
@@ -531,6 +540,7 @@ class Negocio {
       p.precioPollo = precios.polloPara(c.zona);
       p.precioMenudencia = precios.menudencia;
     }
+    p.sellarCambio(por);
     _anotar(por, 'Reparto pedido #${p.numero}', antes, resumen());
   }
 
@@ -557,7 +567,8 @@ class Negocio {
       ..librasPollo = redondear(librasPollo)
       ..librasMenudencia = redondear(librasMenudencia)
       ..precioPollo = precioPollo
-      ..precioMenudencia = precioMenudencia;
+      ..precioMenudencia = precioMenudencia
+      ..sellarCambio(por);
     _anotar(
       por,
       'Corrección de mantenimiento pedido #${p.numero}: $motivo',
@@ -581,7 +592,9 @@ class Negocio {
       '${p.librasPollo} lb, valor \$${p.valor}',
       '${redondear(nuevasLibras)} lb, valor \$${valorPedido(librasPollo: redondear(nuevasLibras), librasMenudencia: p.librasMenudencia, precioPollo: p.precioPollo, precioMenudencia: p.precioMenudencia)}',
     );
-    p.librasPollo = redondear(nuevasLibras);
+    p
+      ..librasPollo = redondear(nuevasLibras)
+      ..sellarCambio(por);
   }
 
   List<Pago> pagosDe(Pedido p) =>
@@ -642,6 +655,7 @@ class Negocio {
       'excedente $e',
       'devuelto',
     );
+    p.sellarCambio(por);
   }
 
   /// Huella estable (FNV-1a de 32 bits) para identificadores deterministas.
@@ -684,6 +698,7 @@ class Negocio {
       'saldo $saldo',
       'saldo ${saldoTrasPago(saldo, aplicado)}',
     );
+    p.sellarCambio(por);
     return aplicado;
   }
 
@@ -693,7 +708,8 @@ class Negocio {
     p
       ..entregado = true
       ..entregadoPor = por
-      ..entregadoEn = DateTime.now();
+      ..entregadoEn = DateTime.now()
+      ..sellarCambio(por);
     _anotar(
       por,
       'Pedido #${p.numero} entregado a ${nombreCliente(p.clienteId)}',
