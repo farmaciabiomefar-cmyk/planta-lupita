@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/anular.dart';
 import '../../app/formato.dart';
 import '../../app/store.dart';
 import '../../app/widgets.dart';
@@ -97,8 +98,10 @@ class _RepartoPageState extends State<RepartoPage> {
 
   @override
   Widget build(BuildContext context) {
-    final n = StoreScope.of(context).negocio;
+    final store = StoreScope.of(context);
+    final n = store.negocio;
     final p = n.pedido(widget.pedidoId)!;
+    if (p.anulado) return pedidoAnulado(p);
     final c = n.cliente(p.clienteId);
     final zona = c?.zona ?? Zona.guayzimi;
     final precio = p.entregado ? p.precioPollo : n.precios.polloPara(zona);
@@ -125,6 +128,12 @@ class _RepartoPageState extends State<RepartoPage> {
               MaterialPageRoute(builder: (_) => EtiquetaPage(pedidoId: p.id)),
             ),
           ),
+          if (store.esDueno)
+            IconButton(
+              tooltip: 'Anular pedido',
+              icon: const Icon(Icons.block),
+              onPressed: () => anularPedido(context, p),
+            ),
         ],
       ),
       body: ListView(

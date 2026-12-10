@@ -428,9 +428,43 @@ class Negocio {
 
   // ----------------------------------------------------------------- pedidos
 
+  /// Pedidos que cuentan (los anulados se conservan pero no cuentan).
+  Iterable<Pedido> get vigentes => pedidos.where((p) => !p.anulado);
+
   List<Pedido> pedidosDe(String fecha) =>
-      pedidos.where((p) => p.fecha == fecha).toList()
+      vigentes.where((p) => p.fecha == fecha).toList()
         ..sort((a, b) => a.numero.compareTo(b.numero));
+
+  void _noAnulado(Pedido p) {
+    if (p.anulado) throw StateError('El pedido #${p.numero} está anulado');
+  }
+
+  /// Motivo por el que no se puede anular, o null si se puede.
+  String? errorAnular(Pedido p) {
+    if (p.anulado) return 'El pedido ya está anulado';
+    if (pagos.any((x) => x.pedidoId == p.id)) {
+      return 'El pedido tiene cobros registrados; devuelve el dinero antes de anularlo';
+    }
+    return null;
+  }
+
+  /// Anula un pedido (no se borra). Deja de contar en stock, reparto,
+  /// deudas y reportes, y queda en el historial con su motivo.
+  void anularPedido(String por, Pedido p, String motivo) {
+    final error = errorAnular(p);
+    if (error != null) throw StateError(error);
+    final m = motivo.trim();
+    if (m.isEmpty) throw ArgumentError('Falta el motivo');
+    _anotar(
+      por,
+      'Pedido #${p.numero} anulado (${nombreCliente(p.clienteId)}): $m',
+      '${p.pollos} pollos, ${p.librasPollo} lb, menudencia ${p.librasMenudencia} lb, \$${p.valor.toStringAsFixed(2)}',
+      'anulado',
+    );
+    p
+      ..anulado = true
+      ..motivoAnulacion = m;
+  }
 
   Pedido crearPedido(
     String por, {
@@ -478,6 +512,7 @@ class Negocio {
     required double librasMenudencia,
     String? repartidorId,
   }) {
+    _noAnulado(p);
     if (p.entregado) {
       throw StateError('No se cambia el reparto de un pedido entregado');
     }
@@ -511,6 +546,7 @@ class Negocio {
     required double precioMenudencia,
     required String motivo,
   }) {
+    _noAnulado(p);
     String resumen() =>
         '${p.pollos} pollos, ${p.librasPollo} lb a \$${p.precioPollo}/lb, '
         'menudencia ${p.librasMenudencia} lb a \$${p.precioMenudencia}/lb, '
@@ -532,6 +568,7 @@ class Negocio {
 
   /// El repartidor corrige el peso en la entrega: se guarda el peso original.
   void corregirPeso(String por, Pedido p, double nuevasLibras) {
+    _noAnulado(p);
     if (p.entregado || pagadoDe(p) > 0) {
       throw StateError(
         'No se corrige el peso de un pedido entregado o con pagos',
@@ -619,6 +656,7 @@ class Negocio {
   /// Registra un pago a un pedido. Nunca aplica más que el saldo.
   /// Devuelve el monto aplicado.
   double registrarPago(String por, Pedido p, double monto, FormaPago forma) {
+    _noAnulado(p);
     final saldo = saldoDe(p);
     final aplicado = redondear(monto > saldo ? saldo : monto);
     if (aplicado <= 0) return 0;
@@ -642,6 +680,7 @@ class Negocio {
   }
 
   void marcarEntregado(String por, Pedido p) {
+    _noAnulado(p);
     if (p.entregado) return;
     p
       ..entregado = true
@@ -655,7 +694,7 @@ class Negocio {
 
   /// Deudas de un cliente: pedidos ya entregados con saldo, del más antiguo al más nuevo.
   List<Pedido> pendientesDe(String clienteId, {String? excepto}) =>
-      pedidos
+      vigentes
           .where(
             (p) =>
                 p.clienteId == clienteId &&
@@ -691,7 +730,7 @@ class Negocio {
     String? repartidorId,
   }) {
     final r = ResumenVentas();
-    for (final p in pedidos) {
+    for (final p in vigentes) {
       if (p.fecha.compareTo(desde) < 0 || p.fecha.compareTo(hasta) > 0) {
         continue;
       }

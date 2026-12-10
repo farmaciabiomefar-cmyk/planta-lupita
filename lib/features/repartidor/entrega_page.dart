@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/anular.dart';
 import '../../app/formato.dart';
 import '../../app/store.dart';
 import '../../app/widgets.dart';
@@ -190,6 +191,7 @@ class _EntregaPageState extends State<EntregaPage> {
   Widget build(BuildContext context) {
     final n = StoreScope.of(context).negocio;
     final p = n.pedido(widget.pedidoId)!;
+    if (p.anulado) return pedidoAnulado(p);
     final c = n.cliente(p.clienteId);
     final saldo = n.saldoDe(p);
     // Un pedido con pollos no se entrega ni se cobra sin su peso.

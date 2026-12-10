@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../../app/anular.dart';
 import '../../app/formato.dart';
 import '../../app/store.dart';
 import '../../app/widgets.dart';
@@ -16,6 +17,7 @@ class EtiquetaPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final n = StoreScope.of(context).negocio;
     final p = n.pedido(pedidoId)!;
+    if (p.anulado) return pedidoAnulado(p);
     final a = n.ajustes;
     const negro = TextStyle(color: Colors.black);
     return Scaffold(

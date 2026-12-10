@@ -296,4 +296,38 @@ void main() {
       expect(m2.rol, Rol.mantenimiento);
     },
   );
+
+  test('Anular pedido: no se borra, deja de contar y queda en historial', () {
+    final n = Negocio.inicial();
+    final d = n.usuarios.first.id;
+    final c = n.agregarCliente(d, nombre: 'Prueba');
+    final p = n.crearPedido(
+      d,
+      clienteId: c.id,
+      pollos: 56,
+      librasMenudencia: 5,
+    );
+    final f = p.fecha;
+    expect(n.asignadosDelDia(f), 56);
+    n.anularPedido(d, p, 'pedido de prueba');
+    expect(n.pedidos, contains(p));
+    expect(p.anulado, isTrue);
+    expect(n.asignadosDelDia(f), 0);
+    expect(n.pedidosDe(f), isEmpty);
+    expect(n.ventas(desde: f, hasta: f).pedidos, 0);
+    expect(n.historial.last.que, contains('anulado'));
+    expect(
+      () => n.repartir(d, p, pollos: 1, librasPollo: 1, librasMenudencia: 0),
+      throwsStateError,
+    );
+    expect(n.errorAnular(p), isNotNull);
+    final copia = Negocio.desdeJson(n.serializar());
+    expect(copia.pedido(p.id)!.anulado, isTrue);
+    // Con cobros no se anula.
+    final q = n.crearPedido(d, clienteId: c.id, pollos: 2);
+    n.repartir(d, q, pollos: 2, librasPollo: 8, librasMenudencia: 0);
+    n.registrarPago(d, q, 5, FormaPago.efectivo);
+    expect(n.errorAnular(q), isNotNull);
+    expect(() => n.anularPedido(d, q, 'x'), throwsStateError);
+  });
 }

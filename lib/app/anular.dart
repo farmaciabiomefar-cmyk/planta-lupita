@@ -1,0 +1,78 @@
+import 'package:flutter/material.dart';
+
+import '../data/modelos.dart';
+import 'store.dart';
+import 'widgets.dart';
+
+/// Pantalla que reemplaza a la de un pedido anulado (por ejemplo, si lo
+/// anularon desde otro equipo mientras estaba abierto).
+Widget pedidoAnulado(Pedido p) => Scaffold(
+  appBar: AppBar(title: Text('Pedido #${p.numero}')),
+  body: Padding(
+    padding: const EdgeInsets.all(16),
+    child: Text(
+      'Este pedido está anulado: ${p.motivoAnulacion}\n'
+      'Ya no cuenta en el stock, el reparto, las deudas ni los reportes. '
+      'Queda guardado en el historial.',
+    ),
+  ),
+);
+
+/// Pide el motivo y anula el pedido. Devuelve true si se anuló.
+Future<bool> anularPedido(BuildContext context, Pedido p) async {
+  final store = StoreScope.read(context);
+  final error = store.negocio.errorAnular(p);
+  if (error != null) {
+    aviso(context, error);
+    return false;
+  }
+  final motivo = TextEditingController();
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: Text('Anular pedido #${p.numero}'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            '${store.negocio.nombreCliente(p.clienteId)} · ${p.pollos} pollos.\n'
+            'No se borra: deja de contar y queda en el historial.',
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: motivo,
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: 'Motivo (obligatorio)',
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(c, false),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(c, true),
+          child: const Text('Anular'),
+        ),
+      ],
+    ),
+  );
+  if (ok != true || !context.mounted) return false;
+  if (motivo.text.trim().isEmpty) {
+    aviso(context, 'Escribe el motivo');
+    return false;
+  }
+  // Puede haber cambiado mientras el diálogo estaba abierto.
+  final error2 = store.negocio.errorAnular(p);
+  if (error2 != null) {
+    aviso(context, error2);
+    return false;
+  }
+  store.hacer((n) => n.anularPedido(store.uid, p, motivo.text));
+  if (!p.anulado) return false;
+  aviso(context, 'Pedido #${p.numero} anulado');
+  return true;
+}

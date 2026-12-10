@@ -354,6 +354,8 @@ class Pedido {
     this.entregadoEn,
     this.librasOriginales,
     this.notas = '',
+    this.anulado = false,
+    this.motivoAnulacion = '',
   });
 
   final String id;
@@ -372,6 +374,10 @@ class Pedido {
   DateTime? entregadoEn;
   double? librasOriginales; // si el repartidor corrigió el peso
   String notas;
+  // Un pedido no se borra: se anula y deja de contar en stock, repartos,
+  // deudas y reportes, pero se conserva con su historial.
+  bool anulado;
+  String motivoAnulacion;
 
   double get valor => valorPedido(
     librasPollo: librasPollo,
@@ -393,6 +399,8 @@ class Pedido {
     entregadoEn = o.entregadoEn;
     librasOriginales = o.librasOriginales;
     notas = o.notas;
+    anulado = o.anulado;
+    motivoAnulacion = o.motivoAnulacion;
   }
 
   Map<String, Object?> toJson() => {
@@ -412,6 +420,8 @@ class Pedido {
     'entregadoEn': entregadoEn?.toIso8601String(),
     'librasOriginales': librasOriginales,
     'notas': notas,
+    'anulado': anulado,
+    'motivoAnulacion': motivoAnulacion,
   };
 
   factory Pedido.fromJson(Map<String, dynamic> j) => Pedido(
@@ -435,6 +445,8 @@ class Pedido {
         ? null
         : _d(j['librasOriginales']),
     notas: j['notas'] as String? ?? '',
+    anulado: j['anulado'] == true,
+    motivoAnulacion: j['motivoAnulacion'] as String? ?? '',
   );
 }
 
