@@ -84,6 +84,11 @@ class _VentaRutaPageState extends State<VentaRutaPage> {
       ..sort(
         (a, b) => a.nombre.toLowerCase().compareTo(b.nombre.toLowerCase()),
       );
+    // Si el cliente elegido se eliminó o desactivó desde otro equipo, se
+    // quita la selección para que el selector no apunte a un cliente oculto.
+    if (_clienteId != null && !clientes.any((x) => x.id == _clienteId)) {
+      _clienteId = null;
+    }
     final c = n.cliente(_clienteId);
     final valor = c == null
         ? 0.0
@@ -103,6 +108,8 @@ class _VentaRutaPageState extends State<VentaRutaPage> {
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
+            // Se recrea cuando la selección cambia por fuera del selector.
+            key: ValueKey(_clienteId),
             initialValue: _clienteId,
             isExpanded: true,
             decoration: const InputDecoration(
