@@ -97,7 +97,8 @@ class PollosVivosPage extends StatelessWidget {
   Future<void> _ingreso(BuildContext context) async {
     final store = StoreScope.read(context);
     final provs = store.negocio.proveedores;
-    String? proveedorId = provs.isEmpty ? null : provs.first.id;
+    // Nunca se elige un proveedor solo: hay que escogerlo.
+    String? proveedorId;
     final cantidad = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
@@ -114,7 +115,10 @@ class PollosVivosPage extends StatelessWidget {
               else
                 DropdownButtonFormField<String>(
                   initialValue: proveedorId,
-                  decoration: const InputDecoration(labelText: 'Proveedor'),
+                  decoration: const InputDecoration(
+                    labelText: 'Proveedor',
+                    hintText: 'Elige el proveedor',
+                  ),
                   items: [
                     for (final p in provs)
                       DropdownMenuItem(value: p.id, child: Text(p.nombre)),
@@ -147,6 +151,10 @@ class PollosVivosPage extends StatelessWidget {
     final q = leerEntero(cantidad.text);
     if (q == null || q <= 0) {
       aviso(context, 'Escribe una cantidad válida');
+      return;
+    }
+    if (provs.isNotEmpty && proveedorId == null) {
+      aviso(context, 'Elige el proveedor');
       return;
     }
     store.hacer(
