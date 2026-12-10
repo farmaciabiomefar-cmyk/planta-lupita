@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'app/actualizacion.dart';
 import 'app/store.dart';
 import 'features/auth/cambiar_pin_page.dart';
 import 'features/auth/conectar_page.dart';
@@ -25,6 +26,8 @@ class PlantaLupitaApp extends StatelessWidget {
         useMaterial3: true,
       ),
       home: const _Raiz(),
+      builder: (context, child) =>
+          AvisoActualizacion(child: child ?? const SizedBox()),
     );
   }
 }

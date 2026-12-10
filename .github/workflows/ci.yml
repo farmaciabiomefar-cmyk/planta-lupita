@@ -84,7 +84,9 @@ jobs:
           channel: stable
           cache: true
       - run: bash tool/preparar_plataformas.sh web
-      - run: flutter build web --release $DEFINES
+      - run: flutter build web --release $DEFINES --dart-define=APP_VERSION=${{ github.sha }}
+      # La app compara su versión con este archivo para avisar que hay una nueva.
+      - run: printf '%s' '${{ github.sha }}' > build/web/app_version.txt
       - uses: actions/upload-artifact@v4
         with:
           name: planta-lupita-web
