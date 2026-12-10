@@ -1,4 +1,28 @@
 <script>
+  // Botón Actualizar de la app: primero baja y activa la versión nueva del
+  // trabajador sin conexión y recién entonces recarga (si no, se volvería
+  // a abrir la versión guardada).
+  window.lupitaActualizar = function () {
+    if (!('serviceWorker' in navigator)) return location.reload();
+    var hecho = false;
+    function recargar() {
+      if (!hecho) {
+        hecho = true;
+        location.reload();
+      }
+    }
+    navigator.serviceWorker.addEventListener('controllerchange', recargar);
+    setTimeout(recargar, 90000);
+    navigator.serviceWorker
+      .getRegistration()
+      .then(function (r) {
+        if (!r) return recargar();
+        return r.update().then(function () {
+          if (!r.installing && !r.waiting) recargar();
+        });
+      })
+      .catch(recargar);
+  };
   // Guarda la app en el equipo para que abra sin internet.
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {

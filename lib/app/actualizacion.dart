@@ -24,6 +24,7 @@ class AvisoActualizacion extends StatefulWidget {
 class _AvisoActualizacionState extends State<AvisoActualizacion> {
   Timer? _timer;
   var _hayNueva = false;
+  var _actualizando = false;
 
   bool get _activo => kIsWeb && versionApp.isNotEmpty;
 
@@ -84,8 +85,13 @@ class _AvisoActualizacionState extends State<AvisoActualizacion> {
                     ),
                   ),
                   FilledButton(
-                    onPressed: recargarApp,
-                    child: const Text('Actualizar'),
+                    onPressed: _actualizando
+                        ? null
+                        : () {
+                            setState(() => _actualizando = true);
+                            recargarApp();
+                          },
+                    child: Text(_actualizando ? 'Actualizando…' : 'Actualizar'),
                   ),
                 ],
               ),
