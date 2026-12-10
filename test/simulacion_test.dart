@@ -70,14 +70,13 @@ Future<void> _abrirApartado(WidgetTester t, String titulo) async {
     of: find.byType(GridView),
     matching: find.text(titulo),
   );
-  await t.scrollUntilVisible(
-    tarjeta,
-    200,
-    scrollable: find.descendant(
-      of: find.byType(GridView),
-      matching: find.byType(Scrollable),
-    ),
-  );
+  final menu = find
+      .descendant(of: find.byType(GridView), matching: find.byType(Scrollable))
+      .first;
+  // Siempre desde arriba del menú y hacia abajo.
+  t.state<ScrollableState>(menu).position.jumpTo(0);
+  await t.pumpAndSettle();
+  await t.scrollUntilVisible(tarjeta, 200, scrollable: menu);
   await t.tap(tarjeta);
   await t.pumpAndSettle();
   expect(find.byType(GridView), findsNothing, reason: 'No abrió $titulo');
