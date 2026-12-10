@@ -49,6 +49,7 @@ class _EntregasPageState extends State<EntregasPage> {
         children: [
           if (!esRepartidor)
             DropdownButtonFormField<String?>(
+              isExpanded: true,
               initialValue: _filtro,
               decoration: const InputDecoration(
                 labelText: 'Repartidor',

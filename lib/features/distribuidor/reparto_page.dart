@@ -176,6 +176,7 @@ class _RepartoPageState extends State<RepartoPage> {
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String?>(
+            isExpanded: true,
             initialValue: _repartidorId,
             decoration: const InputDecoration(
               labelText: 'Repartidor',

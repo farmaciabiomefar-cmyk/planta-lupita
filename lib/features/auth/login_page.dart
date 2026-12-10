@@ -60,6 +60,7 @@ class _LoginPageState extends State<LoginPage> {
                 ),
                 const SizedBox(height: 24),
                 DropdownButtonFormField<String>(
+                  isExpanded: true,
                   initialValue: _usuarioId,
                   decoration: const InputDecoration(
                     labelText: 'Usuario',

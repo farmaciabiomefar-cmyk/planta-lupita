@@ -181,6 +181,7 @@ class _PedidosPageState extends State<PedidosPage> {
                 ),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<OrigenPedido>(
+                  isExpanded: true,
                   initialValue: origen,
                   decoration: const InputDecoration(labelText: 'Cómo pidió'),
                   items: [

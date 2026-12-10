@@ -85,6 +85,7 @@ class UsuariosPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<Rol>(
+                  isExpanded: true,
                   initialValue: rol,
                   decoration: const InputDecoration(labelText: 'Rol'),
                   items: [
@@ -96,6 +97,7 @@ class UsuariosPage extends StatelessWidget {
                 if (rol == Rol.repartidor) ...[
                   const SizedBox(height: 8),
                   DropdownButtonFormField<Zona>(
+                    isExpanded: true,
                     initialValue: zona,
                     decoration: const InputDecoration(
                       labelText: 'Zona de entregas',

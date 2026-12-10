@@ -192,6 +192,7 @@ Future<Cliente?> editarCliente(BuildContext context, Cliente? c) async {
               ),
               const SizedBox(height: 8),
               DropdownButtonFormField<Zona>(
+                isExpanded: true,
                 initialValue: zona,
                 decoration: const InputDecoration(
                   labelText: 'Zona (define el precio)',

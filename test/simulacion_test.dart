@@ -27,27 +27,60 @@ Future<void> _volver(WidgetTester t) async {
   await t.pumpAndSettle();
 }
 
-/// Abre y cierra cada apartado del menú del perfil.
-Future<List<String>> _recorrerMenu(WidgetTester t) async {
-  final abiertos = <String>[];
-  final tarjetas = find.descendant(
+const _dueno = [
+  'Panel del día',
+  'Pedidos y reparto',
+  'Entregas',
+  'Pollos vivos y faenamiento',
+  'Carga al camión',
+  'Sobrantes',
+  'Reportes',
+  'Clientes',
+  'Proveedores',
+  'Usuarios',
+  'Precios',
+  'Ajustes',
+  'Historial de cambios',
+];
+
+/// Apartados que debe tener el menú de cada perfil.
+const _menus = {
+  Rol.mantenimiento: [
+    'Mantenimiento',
+    ..._dueno,
+    'Venta en ruta',
+    'Resumen del día',
+  ],
+  Rol.dueno: _dueno,
+  Rol.administradora: [
+    'Pollos vivos y faenamiento',
+    'Pedidos y reparto',
+    'Clientes',
+    'Proveedores',
+    'Reportes',
+  ],
+  Rol.cargador: ['Carga al camión'],
+  Rol.distribuidor: ['Pedidos y reparto', 'Sobrantes', 'Clientes'],
+  Rol.repartidor: ['Entregas', 'Venta en ruta', 'Resumen del día'],
+};
+
+/// Busca un apartado en el menú (desplazándose si hace falta) y lo abre.
+Future<void> _abrirApartado(WidgetTester t, String titulo) async {
+  final tarjeta = find.descendant(
     of: find.byType(GridView),
-    matching: find.byType(InkWell),
+    matching: find.text(titulo),
   );
-  final total = tarjetas.evaluate().length;
-  for (var i = 0; i < total; i++) {
-    final tarjeta = tarjetas.at(i);
-    await t.ensureVisible(tarjeta);
-    final titulo = t
-        .widget<Text>(find.descendant(of: tarjeta, matching: find.byType(Text)))
-        .data!;
-    await t.tap(tarjeta);
-    await t.pumpAndSettle();
-    expect(find.byType(GridView), findsNothing, reason: 'No abrió $titulo');
-    abiertos.add(titulo);
-    await _volver(t);
-  }
-  return abiertos;
+  await t.scrollUntilVisible(
+    tarjeta,
+    200,
+    scrollable: find.descendant(
+      of: find.byType(GridView),
+      matching: find.byType(Scrollable),
+    ),
+  );
+  await t.tap(tarjeta);
+  await t.pumpAndSettle();
+  expect(find.byType(GridView), findsNothing, reason: 'No abrió $titulo');
 }
 
 void main() {
@@ -63,17 +96,8 @@ void main() {
     'computadora': const Size(1280, 800),
     'teléfono': const Size(360, 780),
   };
-  final esperados = {
-    Rol.mantenimiento: 16,
-    Rol.dueno: 13,
-    Rol.administradora: 5,
-    Rol.cargador: 1,
-    Rol.distribuidor: 3,
-    Rol.repartidor: 3,
-  };
-
   for (final tam in tamanos.entries) {
-    for (final rol in esperados.keys) {
+    for (final rol in _menus.keys) {
       testWidgets('Pantallas de ${rol.nombre} en ${tam.key}', (t) async {
         simularDia();
         t.view
@@ -81,13 +105,22 @@ void main() {
           ..devicePixelRatio = 1;
         addTearDown(t.view.reset);
         await _abrirComo(t, rol);
-        final abiertos = await _recorrerMenu(t);
-        expect(abiertos.length, esperados[rol], reason: abiertos.join(', '));
+        final menu = _menus[rol]!;
+        // Abre uno por uno todos los apartados del menú del perfil.
+        final tarjetas = find.descendant(
+          of: find.byType(GridView),
+          matching: find.byType(InkWell),
+        );
+        expect(tarjetas, findsWidgets);
+        for (final titulo in menu) {
+          await _abrirApartado(t, titulo);
+          await _volver(t);
+        }
+        final abiertos = menu;
 
         // Detalles de un pedido con datos reales.
         if (abiertos.contains('Pedidos y reparto')) {
-          await t.tap(find.text('Pedidos y reparto'));
-          await t.pumpAndSettle();
+          await _abrirApartado(t, 'Pedidos y reparto');
           await t.tap(find.text('Doña Lupe').first);
           await t.pumpAndSettle();
           expect(find.text('Pedido #1'), findsOneWidget);
@@ -98,8 +131,7 @@ void main() {
           await _volver(t);
         }
         if (abiertos.contains('Entregas')) {
-          await t.tap(find.text('Entregas'));
-          await t.pumpAndSettle();
+          await _abrirApartado(t, 'Entregas');
           await t.tap(find.text('Doña Lupe').first);
           await t.pumpAndSettle();
           expect(find.textContaining('Doña Lupe'), findsWidgets);
