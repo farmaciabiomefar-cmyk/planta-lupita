@@ -255,4 +255,35 @@ void main() {
       expect(uno.saldoDe(uno.pedido(p.id)!), 5);
     },
   );
+
+  test(
+    'Devolución doble de un anulado: lo recibido de más queda como deuda',
+    () {
+      final n = Negocio.inicial();
+      final d = n.usuarios.first.id;
+      final c = n.agregarCliente(d, nombre: 'Lupe');
+      final p = n.crearPedido(d, clienteId: c.id, pollos: 1);
+      n.repartir(d, p, pollos: 1, librasPollo: 4, librasMenudencia: 0);
+      n.marcarEntregado(d, p);
+      n.registrarPago(d, p, 6, FormaPago.efectivo);
+      p
+        ..anulado = true
+        ..motivoAnulacion = 'prueba';
+      final uno = Negocio.desdeJson(n.serializar());
+      final dos = Negocio.desdeJson(n.serializar());
+      uno.devolverExcedente(d, uno.pedido(p.id)!, FormaPago.efectivo);
+      dos.devolverExcedente(d, dos.pedido(p.id)!, FormaPago.efectivo);
+      for (final x in dos.pagos) {
+        if (!uno.pagos.any((y) => y.id == x.id)) {
+          uno.pagos.add(Pago.fromJson(x.toJson()));
+        }
+      }
+      final pa = uno.pedido(p.id)!;
+      expect(uno.saldoDe(pa), 6);
+      expect(uno.deudaDe(c.id), 6);
+      expect(uno.cobranza().single.value, [pa]);
+      uno.registrarPago(d, pa, 6, FormaPago.efectivo);
+      expect(uno.deudaDe(c.id), 0);
+    },
+  );
 }

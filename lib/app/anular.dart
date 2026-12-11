@@ -31,6 +31,20 @@ class _PedidoAnulado extends StatelessWidget {
             'Ya no cuenta en el stock, el reparto, las deudas ni los reportes. '
             'Queda guardado en el historial.',
           ),
+          if (store.negocio.saldoDe(p) > 0) ...[
+            const SizedBox(height: 16),
+            Card(
+              color: Theme.of(context).colorScheme.errorContainer,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(
+                  'Al cliente se le devolvió ${dinero(store.negocio.saldoDe(p))} '
+                  'de más (dos devoluciones sin conexión). Aparece en sus '
+                  'deudas y en Cobranza para cobrárselo.',
+                ),
+              ),
+            ),
+          ],
           if (cobrado > 0) ...[
             const SizedBox(height: 16),
             Card(

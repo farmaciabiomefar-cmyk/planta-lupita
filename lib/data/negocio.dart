@@ -727,7 +727,13 @@ class Negocio {
       redondear(_repartoDe(p, const {}).values.fold(0.0, (s, v) => s + v));
 
   double saldoDe(Pedido p) {
-    if (p.anulado) return 0;
+    // Un anulado no se cobra, salvo que se le haya devuelto al cliente más
+    // de lo que pagó (por ejemplo, dos devoluciones sin conexión): eso sí
+    // lo debe.
+    if (p.anulado) {
+      final pagado = pagadoDe(p);
+      return pagado < 0 ? redondear(-pagado) : 0;
+    }
     final s = redondear(p.valor - pagadoDe(p));
     return s < 0 ? 0 : s;
   }
@@ -795,7 +801,8 @@ class Negocio {
     FormaPago forma, {
     double vueltoPendiente = 0,
   }) {
-    _noAnulado(p);
+    // Un anulado solo se cobra si el cliente recibió de más al devolverle.
+    if (!(p.anulado && saldoDe(p) > 0)) _noAnulado(p);
     if (forma == FormaPago.saldoFavor) {
       throw ArgumentError('El saldo a favor se aplica con aplicarSaldoAFavor');
     }
@@ -918,12 +925,12 @@ class Negocio {
 
   /// Deudas de un cliente: pedidos ya entregados con saldo, del más antiguo al más nuevo.
   List<Pedido> pendientesDe(String clienteId, {String? excepto}) =>
-      vigentes
+      pedidos
           .where(
             (p) =>
                 p.clienteId == clienteId &&
                 p.id != excepto &&
-                p.entregado &&
+                (p.entregado || p.anulado) &&
                 saldoDe(p) > 0,
           )
           .toList()
@@ -949,8 +956,8 @@ class Negocio {
   /// cliente; primero quien lleva más días sin pagar.
   List<MapEntry<Cliente, List<Pedido>>> cobranza() {
     final porCliente = <String, List<Pedido>>{};
-    for (final p in vigentes) {
-      if (p.entregado && saldoDe(p) > 0) {
+    for (final p in pedidos) {
+      if ((p.entregado || p.anulado) && saldoDe(p) > 0) {
         porCliente.putIfAbsent(p.clienteId, () => []).add(p);
       }
     }
