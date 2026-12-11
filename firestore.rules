@@ -11,7 +11,11 @@ service cloud.firestore {
       allow read: if esPlanta();
       allow create, update: if esPlanta() && coleccion in
         ['usuarios', 'clientes', 'proveedores', 'movimientos',
-         'pedidos', 'pagos', 'historial', 'config'];
+         'pedidos', 'pagos', 'historial', 'config']
+        // Cada escritura lleva la hora del servidor: así los equipos bajan
+        // solo lo que cambió, y una versión vieja de la app no puede
+        // escribir datos que los demás no verían.
+        && request.resource.data._mod == request.time;
       allow delete: if false;
     }
   }

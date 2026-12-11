@@ -15,6 +15,10 @@ class Pendientes {
   /// Falso hasta la primera sincronización completa de este equipo.
   bool yaSincronizo = false;
 
+  /// Por colección: hasta qué momento del servidor (milisegundos) ya se
+  /// recibió todo. Así cada equipo baja solo lo que cambió desde entonces.
+  final Map<String, int> marcas = {};
+
   bool get vacio => campos.isEmpty;
   int get cantidad => campos.length;
 
@@ -90,11 +94,16 @@ class Pendientes {
 
   Map<String, Object?> toJson() => {
     'yaSincronizo': yaSincronizo,
+    'marcas': marcas,
     'campos': {for (final e in campos.entries) e.key: e.value.toList()},
   };
 
   factory Pendientes.fromJson(Map<String, dynamic> j) {
     final p = Pendientes()..yaSincronizo = j['yaSincronizo'] as bool? ?? false;
+    final m = (j['marcas'] as Map?) ?? const {};
+    m.forEach((k, v) {
+      if (v is num) p.marcas[k as String] = v.toInt();
+    });
     final c = (j['campos'] as Map?) ?? const {};
     c.forEach((k, v) {
       p.campos[k as String] = {...(v as List).cast<String>()};
