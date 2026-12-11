@@ -49,12 +49,19 @@ extension ZonaTexto on Zona {
   };
 }
 
-enum FormaPago { efectivo, transferencia }
+/// Forma de un cobro. [saldoFavor] no es dinero nuevo: pasa a un pedido lo
+/// que el cliente tenía a favor en otro (por ejemplo, un vuelto que no se le
+/// pudo dar).
+enum FormaPago { efectivo, transferencia, saldoFavor }
+
+/// Formas que el repartidor elige al cobrar.
+const formasDeCobro = [FormaPago.efectivo, FormaPago.transferencia];
 
 extension FormaPagoTexto on FormaPago {
   String get nombre => switch (this) {
     FormaPago.efectivo => 'Efectivo',
     FormaPago.transferencia => 'Transferencia',
+    FormaPago.saldoFavor => 'Saldo a favor',
   };
 }
 

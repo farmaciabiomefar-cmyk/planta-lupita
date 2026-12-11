@@ -15,6 +15,9 @@ class ResumenVentas {
   double cobradoTransferencia = 0;
   double pendiente = 0;
 
+  /// Saldo a favor de clientes usado para pagar pedidos (no es dinero nuevo).
+  double saldoFavorUsado = 0;
+
   double get cobrado => redondear(cobradoEfectivo + cobradoTransferencia);
 }
 
@@ -724,18 +727,35 @@ class Negocio {
     return EstadoCobro.pendiente;
   }
 
-  /// Registra un pago a un pedido. Nunca aplica más que el saldo.
-  /// Devuelve el monto aplicado.
-  double registrarPago(String por, Pedido p, double monto, FormaPago forma) {
+  /// Registra un cobro y devuelve lo aplicado. Se aplica hasta el saldo del pedido; si el cliente
+  /// entregó de más y no se le pudo dar todo el vuelto, [vueltoPendiente]
+  /// queda guardado como saldo a favor del cliente (se descuenta en su
+  /// próxima entrega o se le da después en efectivo).
+  double registrarPago(
+    String por,
+    Pedido p,
+    double monto,
+    FormaPago forma, {
+    double vueltoPendiente = 0,
+  }) {
     _noAnulado(p);
+    if (forma == FormaPago.saldoFavor) {
+      throw ArgumentError('El saldo a favor se aplica con aplicarSaldoAFavor');
+    }
     final saldo = saldoDe(p);
     final aplicado = redondear(monto > saldo ? saldo : monto);
     if (aplicado <= 0) return 0;
+    final pendiente = redondear(vueltoPendiente);
+    if (pendiente < 0 || pendiente > redondear(monto - aplicado)) {
+      throw ArgumentError(
+        'El vuelto pendiente no puede ser mayor que el vuelto',
+      );
+    }
     pagos.add(
       Pago(
         id: nuevoId(),
         pedidoId: p.id,
-        monto: aplicado,
+        monto: redondear(aplicado + pendiente),
         forma: forma,
         usuarioId: por,
         fecha: hoy(),
@@ -743,12 +763,83 @@ class Negocio {
     );
     _anotar(
       por,
-      'Pago ${forma.nombre} pedido #${p.numero} de ${nombreCliente(p.clienteId)}',
+      'Pago ${forma.nombre} pedido #${p.numero} de ${nombreCliente(p.clienteId)}'
+          '${pendiente > 0 ? ' · vuelto pendiente ${pendiente.toStringAsFixed(2)} a favor del cliente' : ''}',
       'saldo $saldo',
       'saldo ${saldoTrasPago(saldo, aplicado)}',
     );
     p.sellarCambio(por);
     return aplicado;
+  }
+
+  /// Lo que el cliente tiene a favor: vueltos que no se le dieron y cobros
+  /// de más, en cualquiera de sus pedidos.
+  double saldoAFavorDe(String clienteId) => redondear(
+    pedidos
+        .where((p) => p.clienteId == clienteId)
+        .fold(0.0, (s, p) => s + excedenteDe(p)),
+  );
+
+  /// Vueltos pendientes y cobros de más por devolver, opcionalmente de un
+  /// repartidor (el que entregó o cobró ese pedido).
+  List<Pedido> vueltosPendientes({String? repartidorId}) =>
+      pedidosConExcedente()
+          .where(
+            (p) =>
+                repartidorId == null ||
+                p.repartidorId == repartidorId ||
+                p.entregadoPor == repartidorId ||
+                pagosDe(p).any((x) => x.usuarioId == repartidorId),
+          )
+          .toList();
+
+  /// Usa el saldo a favor del cliente para pagar [destino], empezando por el
+  /// más antiguo. Devuelve cuánto se descontó.
+  double aplicarSaldoAFavor(String por, Pedido destino) {
+    _noAnulado(destino);
+    var falta = saldoDe(destino);
+    if (falta <= 0) return 0;
+    final origenes =
+        pedidos
+            .where(
+              (p) =>
+                  p.clienteId == destino.clienteId &&
+                  p.id != destino.id &&
+                  excedenteDe(p) > 0,
+            )
+            .toList()
+          ..sort((a, b) {
+            final f = a.fecha.compareTo(b.fecha);
+            return f != 0 ? f : a.numero.compareTo(b.numero);
+          });
+    var total = 0.0;
+    for (final o in origenes) {
+      if (falta <= 0) break;
+      final e = excedenteDe(o);
+      final t = redondear(e < falta ? e : falta);
+      if (t <= 0) continue;
+      for (final (pedido, monto) in [(o, -t), (destino, t)]) {
+        pagos.add(
+          Pago(
+            id: nuevoId(),
+            pedidoId: pedido.id,
+            monto: monto,
+            forma: FormaPago.saldoFavor,
+            usuarioId: por,
+            fecha: hoy(),
+          ),
+        );
+        pedido.sellarCambio(por);
+      }
+      _anotar(
+        por,
+        'Saldo a favor de ${nombreCliente(destino.clienteId)} usado: '
+        '${t.toStringAsFixed(2)} del pedido #${o.numero} al #${destino.numero}',
+      );
+      falta = redondear(falta - t);
+      total = redondear(total + t);
+    }
+    return total;
   }
 
   void marcarEntregado(String por, Pedido p) {
@@ -819,10 +910,13 @@ class Negocio {
         continue;
       }
       if (repartidorId != null && x.usuarioId != repartidorId) continue;
-      if (x.forma == FormaPago.efectivo) {
-        r.cobradoEfectivo += x.monto;
-      } else {
-        r.cobradoTransferencia += x.monto;
+      switch (x.forma) {
+        case FormaPago.efectivo:
+          r.cobradoEfectivo += x.monto;
+        case FormaPago.transferencia:
+          r.cobradoTransferencia += x.monto;
+        case FormaPago.saldoFavor:
+          if (x.monto > 0) r.saldoFavorUsado += x.monto;
       }
     }
     r
@@ -830,7 +924,8 @@ class Negocio {
       ..valor = redondear(r.valor)
       ..pendiente = redondear(r.pendiente)
       ..cobradoEfectivo = redondear(r.cobradoEfectivo)
-      ..cobradoTransferencia = redondear(r.cobradoTransferencia);
+      ..cobradoTransferencia = redondear(r.cobradoTransferencia)
+      ..saldoFavorUsado = redondear(r.saldoFavorUsado);
     return r;
   }
 

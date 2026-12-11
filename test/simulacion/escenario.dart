@@ -277,13 +277,61 @@ Revision simularDia() {
   r.ver('Venta en ruta Ana 7×1.50', pAna.valor, 10.50);
   r.ver('Quedan sobrantes en el camión', n.sobrantesDe(f).disponibles, 1);
 
+  // Vuelto pendiente: Ana paga una entrega con un billete grande y no hay
+  // todo el vuelto; lo que falta queda a su favor para la próxima.
+  final pAna2 = n.crearPedido(dist.id, clienteId: ana.id, pollos: 1, fecha: f);
+  n.repartir(
+    dist.id,
+    pAna2,
+    pollos: 1,
+    librasPollo: 4,
+    librasMenudencia: 0,
+    repartidorId: rep1.id,
+  );
+  n.marcarEntregado(rep1.id, pAna2);
+  n.registrarPago(
+    rep1.id,
+    pAna2,
+    10,
+    FormaPago.efectivo,
+    vueltoPendiente: 1.50,
+  );
+  r.ver('Ana: vuelto de 4 que se dio 2.50', n.saldoAFavorDe(ana.id), 1.50);
+  r.ver(
+    'Vuelto pendiente en el resumen del repartidor',
+    n.vueltosPendientes(repartidorId: rep1.id).length,
+    1,
+  );
+  final pAna3 = n.crearPedido(dist.id, clienteId: ana.id, pollos: 1, fecha: f);
+  n.repartir(
+    dist.id,
+    pAna3,
+    pollos: 1,
+    librasPollo: 4,
+    librasMenudencia: 0,
+    repartidorId: rep1.id,
+  );
+  r.ver(
+    'Próxima entrega descuenta el saldo a favor',
+    n.aplicarSaldoAFavor(rep1.id, pAna3),
+    1.50,
+  );
+  n.registrarPago(rep1.id, pAna3, 4.50, FormaPago.efectivo);
+  n.marcarEntregado(rep1.id, pAna3);
+  r.ver('Ana ya no tiene saldo a favor', n.saldoAFavorDe(ana.id), 0.0);
+
   // --------------------------------------------------- 7. Cierre del día
   final v = n.ventas(desde: f, hasta: f);
-  r.ver('Ventas: pedidos', v.pedidos, 4);
-  r.ver('Ventas: pollos', v.pollos, 24);
-  r.ver('Ventas: libras', v.libras, 82.5);
-  r.ver('Ventas: valor', v.valor, 128.45);
-  r.ver('Cobrado efectivo', v.cobradoEfectivo, 49.00);
+  r.ver('Ventas: pedidos', v.pedidos, 6);
+  r.ver('Ventas: pollos', v.pollos, 26);
+  r.ver('Ventas: libras', v.libras, 90.5);
+  r.ver('Ventas: valor', v.valor, 140.45);
+  r.ver(
+    'Cobrado efectivo (10 − 2.50 de vuelto + 4.50)',
+    v.cobradoEfectivo,
+    61.00,
+  );
+  r.ver('Pagado con saldo a favor', v.saldoFavorUsado, 1.50);
   r.ver('Cobrado transferencia', v.cobradoTransferencia, 10.50);
   r.ver('Pendiente por cobrar', v.pendiente, 68.95);
   r.ver(
@@ -292,8 +340,8 @@ Revision simularDia() {
     v.valor,
   );
   final v1 = n.ventas(desde: f, hasta: f, repartidorId: rep1.id);
-  r.ver('Repartidor 1: pedidos', v1.pedidos, 3);
-  r.ver('Repartidor 1: cobrado', v1.cobrado, 59.50);
+  r.ver('Repartidor 1: pedidos', v1.pedidos, 5);
+  r.ver('Repartidor 1: cobrado', v1.cobrado, 71.50);
   final deud = n.deudores();
   r.ver(
     'Deudores en orden',

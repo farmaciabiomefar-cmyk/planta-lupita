@@ -54,8 +54,9 @@ class PanelPage extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Text(
-                  'Hay ${n.pedidosConExcedente().length} pedidos cobrados de más. '
-                  'Revísalos en Reportes.',
+                  'Hay ${n.pedidosConExcedente().length} vueltos pendientes o '
+                  'cobros de más (dinero a favor de clientes). '
+                  'Revísalos en Reportes o en Resumen de entregas.',
                 ),
               ),
             ),

@@ -31,6 +31,7 @@ const _dueno = [
   'Panel del día',
   'Pedidos y reparto',
   'Entregas',
+  'Resumen de entregas',
   'Pollos vivos y faenamiento',
   'Carga al camión',
   'Sobrantes',
@@ -45,23 +46,24 @@ const _dueno = [
 
 /// Apartados que debe tener el menú de cada perfil.
 const _menus = {
-  Rol.mantenimiento: [
-    'Mantenimiento',
-    ..._dueno,
-    'Venta en ruta',
-    'Resumen del día',
-  ],
+  Rol.mantenimiento: ['Mantenimiento', ..._dueno, 'Venta en ruta'],
   Rol.dueno: _dueno,
   Rol.administradora: [
     'Pollos vivos y faenamiento',
     'Pedidos y reparto',
+    'Resumen de entregas',
     'Clientes',
     'Proveedores',
     'Reportes',
   ],
   Rol.cargador: ['Carga al camión'],
-  Rol.distribuidor: ['Pedidos y reparto', 'Sobrantes', 'Clientes'],
-  Rol.repartidor: ['Entregas', 'Venta en ruta', 'Resumen del día'],
+  Rol.distribuidor: [
+    'Pedidos y reparto',
+    'Resumen de entregas',
+    'Sobrantes',
+    'Clientes',
+  ],
+  Rol.repartidor: ['Entregas', 'Venta en ruta', 'Resumen de entregas'],
 };
 
 /// Busca un apartado en el menú (desplazándose si hace falta) y lo abre.

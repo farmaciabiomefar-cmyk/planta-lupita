@@ -48,7 +48,7 @@ final _ventaRuta = _Modulo(
   () => const VentaRutaPage(),
 );
 final _resumen = _Modulo(
-  'Resumen del día',
+  'Resumen de entregas',
   Icons.receipt_long,
   () => const ResumenDiaPage(),
 );
@@ -102,16 +102,12 @@ final _mantenimiento = _Modulo(
 );
 
 List<_Modulo> _modulosDe(Rol rol) => switch (rol) {
-  Rol.mantenimiento => [
-    _mantenimiento,
-    ..._modulosDe(Rol.dueno),
-    _ventaRuta,
-    _resumen,
-  ],
+  Rol.mantenimiento => [_mantenimiento, ..._modulosDe(Rol.dueno), _ventaRuta],
   Rol.dueno => [
     _panel,
     _pedidos,
     _entregas,
+    _resumen,
     _vivos,
     _carga,
     _sobrantes,
@@ -123,9 +119,16 @@ List<_Modulo> _modulosDe(Rol rol) => switch (rol) {
     _ajustes,
     _historial,
   ],
-  Rol.administradora => [_vivos, _pedidos, _clientes, _proveedores, _reportes],
+  Rol.administradora => [
+    _vivos,
+    _pedidos,
+    _resumen,
+    _clientes,
+    _proveedores,
+    _reportes,
+  ],
   Rol.cargador => [_carga],
-  Rol.distribuidor => [_pedidos, _sobrantes, _clientes],
+  Rol.distribuidor => [_pedidos, _resumen, _sobrantes, _clientes],
   Rol.repartidor => [_entregas, _ventaRuta, _resumen],
 };
 
