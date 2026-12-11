@@ -20,7 +20,9 @@ class _PedidoAnulado extends StatelessWidget {
     final store = StoreScope.of(context);
     final cobrado = store.negocio.excedenteDe(p);
     return Scaffold(
-      appBar: AppBar(title: Text('Pedido #${p.numero}')),
+      appBar: AppBar(
+        title: Text('Pedido #${StoreScope.of(context).negocio.numeroDe(p)}'),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -77,7 +79,7 @@ Future<bool> anularPedido(BuildContext context, Pedido p) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (c) => AlertDialog(
-      title: Text('Anular pedido #${p.numero}'),
+      title: Text('Anular pedido #${store.negocio.numeroDe(p)}'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -120,6 +122,6 @@ Future<bool> anularPedido(BuildContext context, Pedido p) async {
   }
   store.hacer((n) => n.anularPedido(store.uid, p, motivo.text));
   if (!p.anulado) return false;
-  aviso(context, 'Pedido #${p.numero} anulado');
+  aviso(context, 'Pedido #${store.negocio.numeroDe(p)} anulado');
   return true;
 }

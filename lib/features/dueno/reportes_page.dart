@@ -133,7 +133,7 @@ class _ReportesPageState extends State<ReportesPage> {
                   ),
                 ),
                 title: Text(
-                  '${n.nombreCliente(p.clienteId)} · pedido #${p.numero}',
+                  '${n.nombreCliente(p.clienteId)} · pedido #${n.numeroDe(p)}',
                 ),
                 subtitle: Text(fechaCorta(p.fecha)),
                 trailing: Text(
@@ -160,7 +160,9 @@ class _ReportesPageState extends State<ReportesPage> {
                         builder: (_) => EntregaPage(pedidoId: p.id),
                       ),
                     ),
-                    title: Text('Pedido #${p.numero} · ${fechaCorta(p.fecha)}'),
+                    title: Text(
+                      'Pedido #${n.numeroDe(p)} · ${fechaCorta(p.fecha)}',
+                    ),
                     subtitle: Text(
                       'Valor ${dinero(p.valor)} · abonado ${dinero(n.pagadoDe(p))}',
                     ),

@@ -489,6 +489,21 @@ class Negocio {
   /// Pedidos que cuentan (los anulados se conservan pero no cuentan).
   Iterable<Pedido> get vigentes => pedidos.where((p) => !p.anulado);
 
+  /// Número para mostrar. Si dos equipos sin conexión crearon pedidos con
+  /// el mismo número, el primero (por hora de creación) queda "20" y el
+  /// siguiente "20-2": así nunca se confunden, sin cambiar lo guardado.
+  String numeroDe(Pedido p) {
+    final iguales = pedidos.where((x) => x.numero == p.numero).toList();
+    if (iguales.length < 2) return '${p.numero}';
+    final inicio = DateTime.fromMillisecondsSinceEpoch(0);
+    iguales.sort((a, b) {
+      final c = (a.creado ?? inicio).compareTo(b.creado ?? inicio);
+      return c != 0 ? c : a.id.compareTo(b.id);
+    });
+    final i = iguales.indexWhere((x) => x.id == p.id);
+    return i <= 0 ? '${p.numero}' : '${p.numero}-${i + 1}';
+  }
+
   List<Pedido> pedidosDe(String fecha) =>
       vigentes.where((p) => p.fecha == fecha).toList()
         ..sort((a, b) => a.numero.compareTo(b.numero));

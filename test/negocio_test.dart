@@ -496,4 +496,23 @@ void main() {
       );
     },
   );
+
+  test('Números repetidos por equipos sin conexión se muestran distintos', () {
+    final n = Negocio.inicial();
+    final d = n.usuarios.first.id;
+    final c = n.agregarCliente(d, nombre: 'Lupe');
+    final uno = Negocio.desdeJson(n.serializar());
+    final dos = Negocio.desdeJson(n.serializar());
+    final a = uno.crearPedido(d, clienteId: c.id, pollos: 1);
+    final b = dos.crearPedido(d, clienteId: c.id, pollos: 2);
+    expect(a.numero, b.numero);
+    uno.aplicarRemoto('pedidos', b.id, b.toJson());
+    final etiquetas = {uno.numeroDe(a), uno.numeroDe(uno.pedido(b.id)!)};
+    expect(etiquetas, hasLength(2));
+    expect(etiquetas, contains('1'));
+    expect(etiquetas, contains('1-2'));
+    // El siguiente pedido ya no repite.
+    expect(uno.crearPedido(d, clienteId: c.id, pollos: 1).numero, 2);
+  });
 }
+

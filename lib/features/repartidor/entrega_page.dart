@@ -188,7 +188,7 @@ class _EntregaPageState extends State<EntregaPage> {
       builder: (d) => StatefulBuilder(
         builder: (d, set) => AlertDialog(
           title: Text(
-            'Cobrar pedido #${anterior.numero} (${fechaCorta(anterior.fecha)})',
+            'Cobrar pedido #${store.negocio.numeroDe(anterior)} (${fechaCorta(anterior.fecha)})',
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -262,7 +262,7 @@ class _EntregaPageState extends State<EntregaPage> {
     final t = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text('Entrega #${p.numero}')),
+      appBar: AppBar(title: Text('Entrega #${n.numeroDe(p)}')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -480,7 +480,9 @@ class _EntregaPageState extends State<EntregaPage> {
             Titulo('Deudas anteriores: ${dinero(deudaAnterior)}'),
             for (final x in anteriores)
               ListTile(
-                title: Text('Pedido #${x.numero} · ${fechaCorta(x.fecha)}'),
+                title: Text(
+                  'Pedido #${n.numeroDe(x)} · ${fechaCorta(x.fecha)}',
+                ),
                 subtitle: Text(
                   conSello(
                     'Valor ${dinero(x.valor)} · abonado ${dinero(n.pagadoDe(x))}',

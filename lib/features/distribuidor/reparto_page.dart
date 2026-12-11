@@ -92,7 +92,7 @@ class _RepartoPageState extends State<RepartoPage> {
     _inicio['libras'] = _libras.text;
     _inicio['menudencia'] = _menudencia.text;
     _inicio['repartidor'] = _repartidorId;
-    aviso(context, 'Pedido #${p.numero} guardado');
+    aviso(context, 'Pedido #${store.negocio.numeroDe(p)} guardado');
     return true;
   }
 
@@ -119,7 +119,7 @@ class _RepartoPageState extends State<RepartoPage> {
     }
     return Scaffold(
       appBar: AppBar(
-        title: Text('Pedido #${p.numero}'),
+        title: Text('Pedido #${n.numeroDe(p)}'),
         actions: [
           IconButton(
             tooltip: 'Etiqueta',

@@ -32,6 +32,7 @@ class _MantenimientoPageState extends State<MantenimientoPage> {
       if (_buscar.isEmpty) return true;
       final num = _buscar.startsWith('#') ? _buscar.substring(1) : _buscar;
       return '${p.numero}' == num ||
+          n.numeroDe(p) == num ||
           n.nombreCliente(p.clienteId).toLowerCase().contains(_buscar);
     }).toList();
     return Scaffold(
@@ -153,7 +154,7 @@ class _MantenimientoPageState extends State<MantenimientoPage> {
             ListTile(
               dense: true,
               title: Text(
-                '#${p.numero} · ${n.nombreCliente(p.clienteId)} · ${fechaCorta(p.fecha)}',
+                '#${n.numeroDe(p)} · ${n.nombreCliente(p.clienteId)} · ${fechaCorta(p.fecha)}',
               ),
               subtitle: Text(
                 conSello(
@@ -205,7 +206,9 @@ class _MantenimientoPageState extends State<MantenimientoPage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text('Corregir pedido #${p.numero}'),
+        title: Text(
+          'Corregir pedido #${StoreScope.read(context).negocio.numeroDe(p)}',
+        ),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -301,6 +304,9 @@ class _MantenimientoPageState extends State<MantenimientoPage> {
         motivo: motivo.text.trim(),
       ),
     );
-    aviso(context, 'Pedido #${p.numero} corregido (queda en el historial)');
+    aviso(
+      context,
+      'Pedido #${store.negocio.numeroDe(p)} corregido (queda en el historial)',
+    );
   }
 }

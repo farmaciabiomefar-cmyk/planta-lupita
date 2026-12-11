@@ -88,7 +88,7 @@ class _EntregasPageState extends State<EntregasPage> {
                 subtitle: Text(
                   conSello(
                     [
-                      '#${p.numero}',
+                      '#${n.numeroDe(p)}',
                       if (p.fecha != f) 'del ${fechaCorta(p.fecha)}',
                       '${p.pollos} pollos',
                       if (p.librasPollo > 0) lb(p.librasPollo),
