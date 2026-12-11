@@ -744,13 +744,13 @@ class Negocio {
     }
     final saldo = saldoDe(p);
     final aplicado = redondear(monto > saldo ? saldo : monto);
-    if (aplicado <= 0) return 0;
     final pendiente = redondear(vueltoPendiente);
     if (pendiente < 0 || pendiente > redondear(monto - aplicado)) {
       throw ArgumentError(
         'El vuelto pendiente no puede ser mayor que el vuelto',
       );
     }
+    if (aplicado <= 0) return 0;
     pagos.add(
       Pago(
         id: nuevoId(),
