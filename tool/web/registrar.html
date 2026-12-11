@@ -1,4 +1,66 @@
+<div id="lupita-carga">
+  <div class="lupita-giro"></div>
+  <p>Cargando Planta Lupita…</p>
+</div>
+<style>
+  #lupita-carga {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    background: #fff8f6;
+    color: #8f4c38;
+    font-family: Roboto, Arial, sans-serif;
+    font-size: 18px;
+  }
+  .lupita-giro {
+    width: 44px;
+    height: 44px;
+    border: 5px solid #f5d6cc;
+    border-top-color: #8f4c38;
+    border-radius: 50%;
+    animation: lupita-giro 0.9s linear infinite;
+  }
+  @keyframes lupita-giro {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+</style>
 <script>
+  // Quita la pantalla de carga cuando la app ya se dibujó.
+  window.addEventListener('flutter-first-frame', function () {
+    var d = document.getElementById('lupita-carga');
+    if (d) d.remove();
+  });
+  // Estado del modo sin internet: la app pregunta cada pocos segundos si ya
+  // está todo guardado en el equipo (responde un texto JSON).
+  window.lupitaEstadoSinConexion = function () {
+    if (!('serviceWorker' in navigator)) {
+      return Promise.resolve(JSON.stringify({ soportado: false }));
+    }
+    return navigator.serviceWorker.ready.then(function (r) {
+      var urls = performance.getEntriesByType('resource').map(function (e) {
+        return e.name;
+      });
+      if (!r.active) return JSON.stringify({ listo: false, guardados: 0, total: 0 });
+      r.active.postMessage({ guardar: urls });
+      return new Promise(function (resolver) {
+        var canal = new MessageChannel();
+        canal.port1.onmessage = function (e) {
+          resolver(JSON.stringify(e.data));
+        };
+        r.active.postMessage({ estado: urls }, [canal.port2]);
+        setTimeout(function () {
+          resolver(JSON.stringify({ listo: false, guardados: 0, total: 0 }));
+        }, 8000);
+      });
+    });
+  };
   // Botón Actualizar de la app: primero baja y activa la versión nueva del
   // trabajador sin conexión y recién entonces recarga (si no, se volvería
   // a abrir la versión guardada).

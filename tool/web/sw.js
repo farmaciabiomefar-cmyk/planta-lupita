@@ -113,9 +113,43 @@ self.addEventListener('fetch', (e) => {
   // Base de datos, inicio de sesión, etc.: directo a internet.
 });
 
+// La página pregunta si ya está todo guardado para abrir sin internet.
+// Responde cuántos archivos necesarios ya están guardados y cuántos son.
+async function estado(urls) {
+  const cache = await caches.open(CACHE);
+  const ext = await caches.open(EXTERNOS);
+  const necesarios = new Set(PRECARGA.map(clave));
+  const externos = new Set();
+  for (const u of urls) {
+    try {
+      const url = new URL(u);
+      if (url.origin === BASE.origin) {
+        const ruta = rutaDe(url);
+        if (ruta in ARCHIVOS) necesarios.add(clave(ruta));
+      } else if (esExterno(url)) {
+        externos.add(u);
+      }
+    } catch (_) {}
+  }
+  let guardados = 0;
+  for (const k of necesarios) if (await cache.match(k)) guardados++;
+  for (const u of externos) if (await ext.match(u)) guardados++;
+  const total = necesarios.size + externos.size;
+  return { listo: guardados === total, guardados, total, version: VERSION };
+}
+
 // La página avisa qué archivos usó (la primera vez todavía no pasaban por
 // aquí) para guardarlos también.
 self.addEventListener('message', (e) => {
+  if (e.data && e.data.estado && e.ports && e.ports[0]) {
+    const puerto = e.ports[0];
+    e.waitUntil(
+      estado(e.data.estado)
+        .then((r) => puerto.postMessage(r))
+        .catch(() => puerto.postMessage({ listo: false, guardados: 0, total: 0 })),
+    );
+    return;
+  }
   const urls = (e.data && e.data.guardar) || [];
   e.waitUntil((async () => {
     const cache = await caches.open(CACHE);

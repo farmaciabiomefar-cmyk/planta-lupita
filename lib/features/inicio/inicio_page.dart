@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/actualizar_todo.dart';
 import '../../app/store.dart';
 import '../../data/modelos.dart';
 import '../administradora/pollos_vivos_page.dart';
@@ -165,6 +166,11 @@ class InicioPage extends StatelessWidget {
         ),
         actions: [
           const _EstadoSync(),
+          IconButton(
+            tooltip: 'Actualizar app y datos',
+            icon: const Icon(Icons.sync),
+            onPressed: () => actualizarTodo(context),
+          ),
           IconButton(
             tooltip: 'Salir',
             icon: const Icon(Icons.logout),
