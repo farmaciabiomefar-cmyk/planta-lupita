@@ -58,13 +58,19 @@ class _PedidoAnulado extends StatelessWidget {
                   )) {
                     return;
                   }
+                  if (!context.mounted) return;
+                  // Pudo llegar otro cobro mientras se confirmaba.
+                  if (store.negocio.saldoDe(p) != debe) {
+                    aviso(
+                      context,
+                      'El saldo cambió mientras confirmabas (llegó otro cobro). '
+                      'Revísalo y vuelve a cobrar.',
+                    );
+                    return;
+                  }
                   store.hacer(
-                    (n) => n.registrarPago(
-                      store.uid,
-                      p,
-                      n.saldoDe(p),
-                      FormaPago.efectivo,
-                    ),
+                    (n) =>
+                        n.registrarPago(store.uid, p, debe, FormaPago.efectivo),
                   );
                   if (context.mounted) aviso(context, 'Cobro registrado');
                 },
