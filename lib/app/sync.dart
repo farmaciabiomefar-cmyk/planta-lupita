@@ -65,12 +65,22 @@ class Sincronizador {
   }
 
   /// Datos de un documento del servidor sin la marca, y la marca aparte.
-  Map<String, dynamic> _sinMarca(String col, Map<String, dynamic> datos) {
+  /// La marca se anota en [marcas] (por defecto, las del equipo); quien
+  /// descarga varias colecciones las anota aparte y solo las pasa al
+  /// equipo después de aplicar todos los datos.
+  Map<String, dynamic> _sinMarca(
+    String col,
+    Map<String, dynamic> datos, [
+    Map<String, int>? marcas,
+  ]) {
+    final destino = marcas ?? pendientes.marcas;
     final copia = Map<String, dynamic>.of(datos);
     final marca = copia.remove(campoMarca);
     if (marca is Timestamp) {
       final ms = marca.millisecondsSinceEpoch;
-      if (ms > (pendientes.marcas[col] ?? 0)) pendientes.marcas[col] = ms;
+      if (ms > (destino[col] ?? pendientes.marcas[col] ?? 0)) {
+        destino[col] = ms;
+      }
     }
     return copia;
   }
@@ -132,16 +142,17 @@ class Sincronizador {
           !pendientes.yaSincronizo ||
           Negocio.colecciones.any((c) => !pendientes.marcas.containsKey(c));
       final servidor = <String, Map<String, dynamic>>{};
+      // Marcas nuevas: se pasan al equipo solo cuando todo está aplicado (si
+      // la conexión se corta a mitad, se vuelve a pedir desde la anterior).
+      final nuevas = <String, int>{};
       for (final col in Negocio.colecciones) {
         // Del servidor (sin señal falla al instante y se reintenta luego;
         // mientras tanto se trabaja con lo guardado en el equipo).
         final q = await (completa ? db.collection(col) : _consulta(db, col))
             .get(const GetOptions(source: Source.server));
         for (final d in q.docs) {
-          servidor['$col/${d.id}'] = _sinMarca(col, d.data());
+          servidor['$col/${d.id}'] = _sinMarca(col, d.data(), nuevas);
         }
-        // Documentos viejos sin marca: desde el comienzo de las marcas.
-        pendientes.marcas.putIfAbsent(col, () => 0);
       }
 
       _yaSincronizabaAntes = pendientes.yaSincronizo;
@@ -181,6 +192,16 @@ class Sincronizador {
       conservados.forEach((clave, antes) {
         n.anotarRespaldo(clave, antes, n.documento(clave));
       });
+      // Ya aplicado todo: ahora sí avanzan las marcas.
+      for (final col in Negocio.colecciones) {
+        final m = nuevas[col];
+        final actual = pendientes.marcas[col];
+        if (m != null && (actual == null || m > actual)) {
+          pendientes.marcas[col] = m;
+        }
+        // Documentos viejos sin marca: desde el comienzo de las marcas.
+        pendientes.marcas.putIfAbsent(col, () => 0);
+      }
 
       // Lo que solo existe en este equipo se sube completo (solo se sabe
       // cuando se bajó todo).
@@ -280,18 +301,24 @@ class Sincronizador {
     final n = _negocio();
     var cambio = false;
     final marcaAntes = pendientes.marcas[col];
+    final nuevas = <String, int>{};
     for (final c in q.docChanges) {
       final d = c.doc;
       if (d.metadata.hasPendingWrites) continue; // es un cambio propio
       final crudo = d.data();
       if (crudo == null) continue;
-      final datos = _sinMarca(col, crudo);
+      final datos = _sinMarca(col, crudo, nuevas);
       final clave = '$col/${d.id}';
       final local = n.documento(clave);
       final unido = pendientes.fusionar(clave, datos, local);
       if (local != null && _firma(unido) == _firma(local)) continue;
       n.aplicarRemoto(col, d.id, unido);
       cambio = true;
+    }
+    // La marca avanza recién después de aplicar todo lo recibido.
+    final m = nuevas[col];
+    if (m != null && m > (pendientes.marcas[col] ?? 0)) {
+      pendientes.marcas[col] = m;
     }
     // También se guarda si avanzó la marca, para no volver a pedirlo.
     if (cambio || pendientes.marcas[col] != marcaAntes) _guardar();
