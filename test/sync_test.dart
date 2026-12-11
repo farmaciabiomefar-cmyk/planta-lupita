@@ -300,7 +300,14 @@ void main() {
     Pedido pedido(double libras) {
       final p = n.crearPedido(d, clienteId: c.id, pollos: 1);
       n.repartir(d, p, pollos: 1, librasPollo: libras, librasMenudencia: 0);
-      n.registrarPago(d, p, 20, FormaPago.efectivo);
+      // El cliente entrega 20 y lo que pasa del valor queda a favor.
+      n.registrarPago(
+        d,
+        p,
+        20,
+        FormaPago.efectivo,
+        vueltoPendiente: p.valor < 20 ? 20 - p.valor : 0,
+      );
       return p;
     }
 
