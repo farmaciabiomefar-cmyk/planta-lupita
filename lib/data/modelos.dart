@@ -49,12 +49,19 @@ extension ZonaTexto on Zona {
   };
 }
 
-enum FormaPago { efectivo, transferencia }
+/// Forma de un cobro. [saldoFavor] no es dinero nuevo: pasa a un pedido lo
+/// que el cliente tenía a favor en otro (por ejemplo, un vuelto que no se le
+/// pudo dar).
+enum FormaPago { efectivo, transferencia, saldoFavor }
+
+/// Formas que el repartidor elige al cobrar.
+const formasDeCobro = [FormaPago.efectivo, FormaPago.transferencia];
 
 extension FormaPagoTexto on FormaPago {
   String get nombre => switch (this) {
     FormaPago.efectivo => 'Efectivo',
     FormaPago.transferencia => 'Transferencia',
+    FormaPago.saldoFavor => 'Saldo a favor',
   };
 }
 
@@ -521,6 +528,7 @@ class Pago {
     required this.forma,
     required this.usuarioId,
     required this.fecha,
+    this.origenId,
     DateTime? creado,
   }) : creado = creado ?? DateTime.now();
 
@@ -528,6 +536,9 @@ class Pago {
   final String pedidoId;
   final double monto;
   final FormaPago forma;
+
+  /// Pago con saldo a favor: pedido de donde sale ese saldo.
+  final String? origenId;
   final String usuarioId;
   final String fecha;
   final DateTime creado;
@@ -539,6 +550,7 @@ class Pago {
     'forma': forma.name,
     'usuarioId': usuarioId,
     'fecha': fecha,
+    'origenId': origenId,
     'creado': creado.toIso8601String(),
   };
 
@@ -549,6 +561,7 @@ class Pago {
     forma: _enum(FormaPago.values, j['forma'], FormaPago.efectivo),
     usuarioId: j['usuarioId'] as String? ?? '',
     fecha: j['fecha'] as String,
+    origenId: j['origenId'] as String?,
     creado: DateTime.tryParse(j['creado'] as String? ?? ''),
   );
 }

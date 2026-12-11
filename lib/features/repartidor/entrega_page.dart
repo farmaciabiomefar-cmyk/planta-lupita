@@ -21,12 +21,24 @@ class EntregaPage extends StatefulWidget {
 
 class _EntregaPageState extends State<EntregaPage> {
   final _monto = TextEditingController();
+  final _vueltoDado = TextEditingController();
   var _forma = FormaPago.efectivo;
+  // No hay vuelto suficiente: lo que falta queda a favor del cliente.
+  var _sinVuelto = false;
 
   @override
   void dispose() {
     _monto.dispose();
+    _vueltoDado.dispose();
     super.dispose();
+  }
+
+  /// Saldo a favor del cliente que se descuenta de este pedido.
+  double _favorPara(Pedido p) {
+    final n = StoreScope.read(context).negocio;
+    final favor = n.saldoAFavorDe(p.clienteId);
+    final saldo = n.saldoDe(p);
+    return favor < saldo ? favor : saldo;
   }
 
   Future<void> _corregirPeso(Pedido p) async {
@@ -68,7 +80,8 @@ class _EntregaPageState extends State<EntregaPage> {
     final store = StoreScope.read(context);
     final n = store.negocio;
     final monto = leerNumero(_monto.text) ?? 0;
-    final saldo = n.saldoDe(p);
+    final favor = _favorPara(p);
+    final saldo = redondear(n.saldoDe(p) - favor);
     if (monto <= 0) {
       aviso(
         context,
@@ -78,33 +91,74 @@ class _EntregaPageState extends State<EntregaPage> {
     }
     final aplicado = monto > saldo ? saldo : monto;
     final cambio = vuelto(monto, saldo);
-    final texto = StringBuffer(
+    var pendienteVuelto = 0.0;
+    if (cambio > 0 && _sinVuelto) {
+      final dado = leerOpcional(_vueltoDado.text) ?? -1;
+      if (dado < 0 || dado > cambio) {
+        aviso(
+          context,
+          'Escribe cuánto vuelto le das (de 0 a ${dinero(cambio)})',
+        );
+        return;
+      }
+      pendienteVuelto = redondear(cambio - dado);
+    }
+    final texto = StringBuffer();
+    if (favor > 0) {
+      texto.writeln('Se descuenta su saldo a favor: ${dinero(favor)}.');
+    }
+    texto.write(
       'Cobrar ${dinero(aplicado)} en ${_forma.nombre.toLowerCase()}.',
     );
-    if (cambio > 0) texto.write('\nVuelto para el cliente: ${dinero(cambio)}');
+    if (cambio > 0) {
+      texto.write(
+        '\nVuelto para el cliente: ${dinero(redondear(cambio - pendienteVuelto))}',
+      );
+    }
+    if (pendienteVuelto > 0) {
+      texto.write(
+        '\nVuelto pendiente: ${dinero(pendienteVuelto)} queda a favor del '
+        'cliente para su próxima entrega.',
+      );
+    }
     if (cambio < 0) texto.write('\nQueda debiendo ${dinero(-cambio)} (abono).');
     if (!await confirmar(context, 'Confirmar cobro', texto.toString())) return;
     if (!mounted) return;
     store.hacer((n) {
-      n.registrarPago(store.uid, p, monto, _forma);
+      n.aplicarSaldoAFavor(store.uid, p);
+      n.registrarPago(
+        store.uid,
+        p,
+        monto,
+        _forma,
+        vueltoPendiente: pendienteVuelto,
+      );
       n.marcarEntregado(store.uid, p);
     });
     _monto.clear();
+    _vueltoDado.clear();
+    _sinVuelto = false;
     aviso(context, 'Entregado · ${n.estadoDe(p).nombre}');
   }
 
   Future<void> _pendiente(Pedido p) async {
     final n = StoreScope.read(context).negocio;
+    final favor = _favorPara(p);
     if (!await confirmar(
       context,
       'Dejar pendiente',
-      'Se entrega sin pago. Queda debiendo ${dinero(n.saldoDe(p))}.',
+      '${favor > 0 ? 'Se descuenta su saldo a favor (${dinero(favor)}). ' : ''}'
+          'Se entrega sin pago. Queda debiendo '
+          '${dinero(redondear(n.saldoDe(p) - favor))}.',
     )) {
       return;
     }
     if (!mounted) return;
     final store = StoreScope.read(context);
-    store.hacer((n) => n.marcarEntregado(store.uid, p));
+    store.hacer((n) {
+      n.aplicarSaldoAFavor(store.uid, p);
+      n.marcarEntregado(store.uid, p);
+    });
     aviso(context, 'Entregado · pendiente de pago');
   }
 
@@ -113,15 +167,15 @@ class _EntregaPageState extends State<EntregaPage> {
     final e = store.negocio.excedenteDe(p);
     if (!await confirmar(
       context,
-      'Devolver cobro de más',
-      'Se registra que se devolvieron ${dinero(e)} al cliente. '
+      'Entregar el vuelto pendiente',
+      'Se registra que se le dieron ${dinero(e)} en efectivo al cliente. '
           'Los cobros originales quedan en el historial.',
     )) {
       return;
     }
     if (!mounted) return;
     store.hacer((n) => n.devolverExcedente(store.uid, p, FormaPago.efectivo));
-    aviso(context, 'Devolución registrada');
+    aviso(context, 'Vuelto entregado');
   }
 
   Future<void> _cobrarAnterior(Pedido anterior) async {
@@ -150,7 +204,7 @@ class _EntregaPageState extends State<EntregaPage> {
               const SizedBox(height: 8),
               SegmentedButton<FormaPago>(
                 segments: [
-                  for (final f in FormaPago.values)
+                  for (final f in formasDeCobro)
                     ButtonSegment(value: f, label: Text(f.nombre)),
                 ],
                 selected: {forma},
@@ -194,7 +248,11 @@ class _EntregaPageState extends State<EntregaPage> {
     final p = n.pedido(widget.pedidoId)!;
     if (p.anulado) return pedidoAnulado(p);
     final c = n.cliente(p.clienteId);
-    final saldo = n.saldoDe(p);
+    final saldoPedido = n.saldoDe(p);
+    // Lo que el cliente tiene a favor (vuelto pendiente) se descuenta.
+    final favorCliente = n.saldoAFavorDe(p.clienteId);
+    final favor = favorCliente < saldoPedido ? favorCliente : saldoPedido;
+    final saldo = redondear(saldoPedido - favor);
     // Un pedido con pollos no se entrega ni se cobra sin su peso.
     final sinPesar = !p.entregado && p.pollos > 0 && p.librasPollo <= 0;
     final anteriores = n.pendientesDe(p.clienteId, excepto: p.id);
@@ -231,6 +289,8 @@ class _EntregaPageState extends State<EntregaPage> {
                   _fila('Precio', '${dinero(p.precioPollo)}/lb'),
                   _fila('Valor', dinero(p.valor)),
                   _fila('Pagado', dinero(n.pagadoDe(p))),
+                  if (favor > 0)
+                    _fila('Saldo a favor del cliente', '−${dinero(favor)}'),
                   const Divider(),
                   Row(
                     children: [
@@ -259,8 +319,10 @@ class _EntregaPageState extends State<EntregaPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Se cobró ${dinero(n.excedenteDe(p))} de más en este pedido '
-                      '(probablemente dos cobros al mismo tiempo sin conexión).',
+                      'Vuelto pendiente: ${c?.nombre ?? 'el cliente'} tiene '
+                      '${dinero(n.excedenteDe(p))} a favor en este pedido. Se '
+                      'descuenta solo en su próxima entrega, o dáselo en '
+                      'efectivo y márcalo aquí.',
                     ),
                     const SizedBox(height: 8),
                     Wrap(
@@ -269,7 +331,7 @@ class _EntregaPageState extends State<EntregaPage> {
                       children: [
                         FilledButton.tonal(
                           onPressed: () => _devolver(p),
-                          child: const Text('Devolver al cliente'),
+                          child: const Text('Ya le di el vuelto'),
                         ),
                       ],
                     ),
@@ -297,7 +359,7 @@ class _EntregaPageState extends State<EntregaPage> {
             const SizedBox(height: 8),
             SegmentedButton<FormaPago>(
               segments: [
-                for (final f in FormaPago.values)
+                for (final f in formasDeCobro)
                   ButtonSegment(value: f, label: Text(f.nombre)),
               ],
               selected: {_forma},
@@ -315,6 +377,38 @@ class _EntregaPageState extends State<EntregaPage> {
                   ),
                 ),
               ),
+            if (cambio > 0 && monto > 0) ...[
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('No tengo todo el vuelto'),
+                subtitle: const Text(
+                  'Lo que falta queda a favor del cliente y se descuenta en '
+                  'su próxima entrega.',
+                ),
+                value: _sinVuelto,
+                onChanged: (v) => setState(() {
+                  _sinVuelto = v;
+                  _vueltoDado.text = '0';
+                }),
+              ),
+              if (_sinVuelto) ...[
+                CampoNumero(
+                  controller: _vueltoDado,
+                  etiqueta: 'Vuelto que sí le doy',
+                  sufijo: 'USD',
+                  onChanged: (_) => setState(() {}),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    'Queda pendiente: '
+                    '${dinero(redondear(cambio - (leerOpcional(_vueltoDado.text) ?? 0).clamp(0, cambio)))} '
+                    'a favor de ${c?.nombre ?? 'el cliente'}',
+                    style: t.titleMedium?.copyWith(color: cs.error),
+                  ),
+                ),
+              ],
+            ],
             const SizedBox(height: 12),
             FilledButton.icon(
               onPressed: () => _cobrar(p),
@@ -332,18 +426,44 @@ class _EntregaPageState extends State<EntregaPage> {
           ],
           if (saldo == 0 && !p.entregado && p.valor > 0 && !sinPesar) ...[
             const SizedBox(height: 12),
-            const Text('Este pedido ya está pagado.'),
+            Text(
+              favor > 0
+                  ? 'Se paga completo con su saldo a favor (${dinero(favor)}).'
+                  : 'Este pedido ya está pagado.',
+            ),
             const SizedBox(height: 8),
             FilledButton.icon(
               onPressed: () {
                 final store = StoreScope.read(context);
-                store.hacer((n) => n.marcarEntregado(store.uid, p));
+                store.hacer((n) {
+                  n.aplicarSaldoAFavor(store.uid, p);
+                  n.marcarEntregado(store.uid, p);
+                });
                 aviso(context, 'Entregado · pagado');
               },
               icon: const Icon(Icons.check_circle),
               label: const Text('Marcar como entregado'),
             ),
           ],
+          if (p.entregado && favor > 0 && saldo == 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: FilledButton.icon(
+                onPressed: () {
+                  final store = StoreScope.read(context);
+                  var usado = 0.0;
+                  store.hacer(
+                    (n) => usado = n.aplicarSaldoAFavor(store.uid, p),
+                  );
+                  aviso(
+                    context,
+                    'Descontado ${dinero(usado)} de su saldo a favor',
+                  );
+                },
+                icon: const Icon(Icons.savings),
+                label: Text('Pagar con su saldo a favor (${dinero(favor)})'),
+              ),
+            ),
           if (sinPesar)
             Card(
               color: cs.errorContainer,

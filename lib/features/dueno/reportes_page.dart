@@ -122,7 +122,9 @@ class _ReportesPageState extends State<ReportesPage> {
             ],
           ),
           if (n.pedidosConExcedente().isNotEmpty) ...[
-            const Titulo('Cobros de más (revisar)'),
+            const Titulo(
+              'Saldo a favor de clientes (vueltos pendientes o cobros de más)',
+            ),
             for (final p in n.pedidosConExcedente())
               ListTile(
                 onTap: () => Navigator.of(context).push(
@@ -135,7 +137,7 @@ class _ReportesPageState extends State<ReportesPage> {
                 ),
                 subtitle: Text(fechaCorta(p.fecha)),
                 trailing: Text(
-                  'De más ${dinero(n.excedenteDe(p))}',
+                  'A favor ${dinero(n.excedenteDe(p))}',
                   style: TextStyle(color: cs.error),
                 ),
               ),

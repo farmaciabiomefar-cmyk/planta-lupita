@@ -412,4 +412,88 @@ void main() {
     // Se puede volver a importar un cliente con el mismo nombre.
     expect(n.importarClientes(d, 'Lupe; 099; guayzimi'), 1);
   });
+
+  test(
+    'Vuelto pendiente: queda a favor y se descuenta en la siguiente entrega',
+    () {
+      final n = Negocio.inicial();
+      final d = n.usuarios.first.id;
+      final rep = n.agregarUsuario(
+        d,
+        nombre: 'Rep',
+        rol: Rol.repartidor,
+        pin: '1234',
+      );
+      final c = n.agregarCliente(d, nombre: 'Lupe');
+      // Entrega 1: vale 18.50, paga con 20, el repartidor no tiene el 1.50.
+      final a = n.crearPedido(d, clienteId: c.id, pollos: 3);
+      n.repartir(
+        d,
+        a,
+        pollos: 3,
+        librasPollo: 12.33,
+        librasMenudencia: 0,
+        repartidorId: rep.id,
+      );
+      expect(a.valor, 18.50);
+      n.marcarEntregado(rep.id, a);
+      n.registrarPago(rep.id, a, 20, FormaPago.efectivo, vueltoPendiente: 1.50);
+      expect(n.saldoDe(a), 0);
+      expect(n.saldoAFavorDe(c.id), 1.50);
+      expect(n.vueltosPendientes(repartidorId: rep.id), [a]);
+      expect(
+        () => n.registrarPago(
+          rep.id,
+          a,
+          5,
+          FormaPago.efectivo,
+          vueltoPendiente: 9,
+        ),
+        throwsArgumentError,
+      );
+      // Entrega 2: vale 20; se descuenta el 1.50 y paga 18.50.
+      final b = n.crearPedido(d, clienteId: c.id, pollos: 3);
+      n.repartir(
+        d,
+        b,
+        pollos: 3,
+        librasPollo: 13.33,
+        librasMenudencia: 0,
+        repartidorId: rep.id,
+      );
+      expect(b.valor, 20.0);
+      expect(n.aplicarSaldoAFavor(rep.id, b), 1.50);
+      expect(n.saldoDe(b), 18.50);
+      n.registrarPago(rep.id, b, 18.50, FormaPago.efectivo);
+      n.marcarEntregado(rep.id, b);
+      expect(n.saldoDe(b), 0);
+      expect(n.saldoAFavorDe(c.id), 0);
+      expect(n.vueltosPendientes(), isEmpty);
+      // El efectivo del repartidor cuadra con lo vendido.
+      final f = hoy();
+      final v = n.ventas(desde: f, hasta: f, repartidorId: rep.id);
+      expect(v.valor, 38.50);
+      expect(v.cobradoEfectivo, 38.50);
+      expect(v.saldoFavorUsado, 1.50);
+      expect(v.pendiente, 0);
+      // Otra opción: darle el vuelto después en efectivo.
+      final e = n.crearPedido(d, clienteId: c.id, pollos: 1);
+      n.repartir(
+        d,
+        e,
+        pollos: 1,
+        librasPollo: 4,
+        librasMenudencia: 0,
+        repartidorId: rep.id,
+      );
+      n.registrarPago(rep.id, e, 10, FormaPago.efectivo, vueltoPendiente: 4);
+      expect(n.saldoAFavorDe(c.id), 4);
+      n.devolverExcedente(rep.id, e, FormaPago.efectivo);
+      expect(n.saldoAFavorDe(c.id), 0);
+      expect(
+        n.historial.map((x) => x.que).join(' '),
+        contains('vuelto pendiente'),
+      );
+    },
+  );
 }

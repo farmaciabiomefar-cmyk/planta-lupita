@@ -15,6 +15,9 @@ class ResumenVentas {
   double cobradoTransferencia = 0;
   double pendiente = 0;
 
+  /// Saldo a favor de clientes usado para pagar pedidos (no es dinero nuevo).
+  double saldoFavorUsado = 0;
+
   double get cobrado => redondear(cobradoEfectivo + cobradoTransferencia);
 }
 
@@ -649,8 +652,64 @@ class Negocio {
   List<Pago> pagosDe(Pedido p) =>
       pagos.where((x) => x.pedidoId == p.id).toList();
 
-  double pagadoDe(Pedido p) =>
-      redondear(pagosDe(p).fold(0.0, (s, x) => s + x.monto));
+  /// Lo pagado en un pedido: dinero (efectivo, transferencia, devoluciones)
+  /// más el saldo a favor que de verdad le alcanzó (ver [_validoDe]).
+  double pagadoDe(Pedido p) => _pagado(p, const {});
+
+  double _pagado(Pedido p, Set<String> visitados) {
+    if (visitados.contains(p.id)) return 0;
+    final v = {...visitados, p.id};
+    var t = 0.0;
+    for (final x in pagos) {
+      if (x.pedidoId != p.id) continue;
+      t += x.forma == FormaPago.saldoFavor ? _validoDe(x, v) : x.monto;
+    }
+    return redondear(t);
+  }
+
+  double _valorEfectivo(Pedido p) => p.anulado ? 0 : p.valor;
+
+  /// Usos del saldo a favor que salió de [origen], en orden.
+  List<Pago> _consumosDe(Pedido origen) =>
+      pagos
+          .where(
+            (x) =>
+                x.forma == FormaPago.saldoFavor &&
+                x.origenId == origen.id &&
+                x.monto > 0,
+          )
+          .toList()
+        ..sort((a, b) {
+          final c = a.creado.compareTo(b.creado);
+          return c != 0 ? c : a.id.compareTo(b.id);
+        });
+
+  /// Cuánto de un pago con saldo a favor vale de verdad. Si dos equipos sin
+  /// conexión usaron el mismo saldo, al sincronizar el primero (por hora)
+  /// vale completo y el siguiente solo hasta donde alcanzaba: lo que no
+  /// alcanzó queda como deuda en ESE pedido, nunca en el pedido de origen.
+  double _validoDe(Pago x, Set<String> visitados) {
+    final origen = x.origenId == null ? null : pedido(x.origenId!);
+    if (origen == null) return 0;
+    return _repartoDe(origen, visitados)[x.id] ?? 0;
+  }
+
+  /// Reparte, en una sola pasada y en orden, el saldo a favor de [origen]
+  /// entre sus usos: cada uno vale hasta donde todavía alcanzaba.
+  Map<String, double> _repartoDe(Pedido origen, Set<String> visitados) {
+    var disponible = _pagado(origen, visitados) - _valorEfectivo(origen);
+    final r = <String, double>{};
+    for (final c in _consumosDe(origen)) {
+      final v = c.monto < disponible ? c.monto : disponible;
+      final valido = v > 0 ? redondear(v) : 0.0;
+      r[c.id] = valido;
+      disponible -= valido;
+    }
+    return r;
+  }
+
+  double _consumidoDe(Pedido p) =>
+      redondear(_repartoDe(p, const {}).values.fold(0.0, (s, v) => s + v));
 
   double saldoDe(Pedido p) {
     if (p.anulado) return 0;
@@ -665,12 +724,9 @@ class Negocio {
   /// En un pedido anulado todo lo cobrado se devuelve (puede pasar si se
   /// cobró sin conexión mientras otro equipo lo anulaba).
   double excedenteDe(Pedido p) {
-    if (p.anulado) {
-      final cobrado = redondear(pagadoDe(p));
-      return cobrado > 0 ? cobrado : 0;
-    }
-    final e = redondear(pagadoDe(p) - p.valor);
-    return e > 0 && p.valor > 0 ? e : 0;
+    if (!p.anulado && p.valor <= 0) return 0;
+    final e = redondear(pagadoDe(p) - _valorEfectivo(p) - _consumidoDe(p));
+    return e > 0 ? e : 0;
   }
 
   /// Pedidos con cobros de más.
@@ -724,18 +780,35 @@ class Negocio {
     return EstadoCobro.pendiente;
   }
 
-  /// Registra un pago a un pedido. Nunca aplica más que el saldo.
-  /// Devuelve el monto aplicado.
-  double registrarPago(String por, Pedido p, double monto, FormaPago forma) {
+  /// Registra un cobro y devuelve lo aplicado. Se aplica hasta el saldo del pedido; si el cliente
+  /// entregó de más y no se le pudo dar todo el vuelto, [vueltoPendiente]
+  /// queda guardado como saldo a favor del cliente (se descuenta en su
+  /// próxima entrega o se le da después en efectivo).
+  double registrarPago(
+    String por,
+    Pedido p,
+    double monto,
+    FormaPago forma, {
+    double vueltoPendiente = 0,
+  }) {
     _noAnulado(p);
+    if (forma == FormaPago.saldoFavor) {
+      throw ArgumentError('El saldo a favor se aplica con aplicarSaldoAFavor');
+    }
     final saldo = saldoDe(p);
     final aplicado = redondear(monto > saldo ? saldo : monto);
+    final pendiente = redondear(vueltoPendiente);
+    if (pendiente < 0 || pendiente > redondear(monto - aplicado)) {
+      throw ArgumentError(
+        'El vuelto pendiente no puede ser mayor que el vuelto',
+      );
+    }
     if (aplicado <= 0) return 0;
     pagos.add(
       Pago(
         id: nuevoId(),
         pedidoId: p.id,
-        monto: aplicado,
+        monto: redondear(aplicado + pendiente),
         forma: forma,
         usuarioId: por,
         fecha: hoy(),
@@ -743,12 +816,86 @@ class Negocio {
     );
     _anotar(
       por,
-      'Pago ${forma.nombre} pedido #${p.numero} de ${nombreCliente(p.clienteId)}',
+      'Pago ${forma.nombre} pedido #${p.numero} de ${nombreCliente(p.clienteId)}'
+          '${pendiente > 0 ? ' · vuelto pendiente ${pendiente.toStringAsFixed(2)} a favor del cliente' : ''}',
       'saldo $saldo',
       'saldo ${saldoTrasPago(saldo, aplicado)}',
     );
     p.sellarCambio(por);
     return aplicado;
+  }
+
+  /// Lo que el cliente tiene a favor: vueltos que no se le dieron y cobros
+  /// de más, en cualquiera de sus pedidos.
+  double saldoAFavorDe(String clienteId) => redondear(
+    pedidos
+        .where((p) => p.clienteId == clienteId)
+        .fold(0.0, (s, p) => s + excedenteDe(p)),
+  );
+
+  /// Vueltos pendientes y cobros de más por devolver, opcionalmente de un
+  /// repartidor (el que entregó o cobró ese pedido).
+  List<Pedido> vueltosPendientes({String? repartidorId}) =>
+      pedidosConExcedente()
+          .where(
+            (p) =>
+                repartidorId == null ||
+                p.repartidorId == repartidorId ||
+                p.entregadoPor == repartidorId ||
+                pagosDe(p).any((x) => x.usuarioId == repartidorId),
+          )
+          .toList();
+
+  /// Usa el saldo a favor del cliente para pagar [destino], empezando por el
+  /// más antiguo. Devuelve cuánto se descontó.
+  double aplicarSaldoAFavor(String por, Pedido destino) {
+    _noAnulado(destino);
+    var falta = saldoDe(destino);
+    if (falta <= 0) return 0;
+    final origenes =
+        pedidos
+            .where(
+              (p) =>
+                  p.clienteId == destino.clienteId &&
+                  p.id != destino.id &&
+                  excedenteDe(p) > 0,
+            )
+            .toList()
+          ..sort((a, b) {
+            final f = a.fecha.compareTo(b.fecha);
+            return f != 0 ? f : a.numero.compareTo(b.numero);
+          });
+    var total = 0.0;
+    for (final o in origenes) {
+      if (falta <= 0) break;
+      final e = excedenteDe(o);
+      final t = redondear(e < falta ? e : falta);
+      if (t <= 0) continue;
+      // Un solo registro en el pedido que se paga, con el pedido de origen:
+      // así, si otro equipo usó el mismo saldo sin conexión, al sincronizar
+      // no se gasta dos veces (ver _validoDe).
+      pagos.add(
+        Pago(
+          id: nuevoId(),
+          pedidoId: destino.id,
+          monto: t,
+          forma: FormaPago.saldoFavor,
+          usuarioId: por,
+          fecha: hoy(),
+          origenId: o.id,
+        ),
+      );
+      destino.sellarCambio(por);
+      o.sellarCambio(por);
+      _anotar(
+        por,
+        'Saldo a favor de ${nombreCliente(destino.clienteId)} usado: '
+        '${t.toStringAsFixed(2)} del pedido #${o.numero} al #${destino.numero}',
+      );
+      falta = redondear(falta - t);
+      total = redondear(total + t);
+    }
+    return total;
   }
 
   void marcarEntregado(String por, Pedido p) {
@@ -783,6 +930,39 @@ class Negocio {
 
   double deudaDe(String clienteId) =>
       redondear(pendientesDe(clienteId).fold(0.0, (s, p) => s + saldoDe(p)));
+
+  /// Días desde que se entregó el pedido (o desde su fecha) hasta hoy.
+  int diasSinPagar(Pedido p, {DateTime? ahora}) {
+    final desde = DateTime.parse(
+      p.entregadoEn == null ? p.fecha : fechaDe(p.entregadoEn!),
+    );
+    final h = DateTime.parse(fechaDe(ahora ?? DateTime.now()));
+    final d = h.difference(desde).inDays;
+    return d < 0 ? 0 : d;
+  }
+
+  /// Entregas sin pagar (o con abono) de todos los clientes, agrupadas por
+  /// cliente; primero quien lleva más días sin pagar.
+  List<MapEntry<Cliente, List<Pedido>>> cobranza() {
+    final porCliente = <String, List<Pedido>>{};
+    for (final p in vigentes) {
+      if (p.entregado && saldoDe(p) > 0) {
+        porCliente.putIfAbsent(p.clienteId, () => []).add(p);
+      }
+    }
+    final l = <MapEntry<Cliente, List<Pedido>>>[];
+    for (final e in porCliente.entries) {
+      final c = cliente(e.key);
+      if (c == null) continue;
+      e.value.sort((a, b) => diasSinPagar(b).compareTo(diasSinPagar(a)));
+      l.add(MapEntry(c, e.value));
+    }
+    l.sort(
+      (a, b) =>
+          diasSinPagar(b.value.first).compareTo(diasSinPagar(a.value.first)),
+    );
+    return l;
+  }
 
   /// Clientes con deuda, de mayor a menor.
   List<MapEntry<Cliente, double>> deudores() {
@@ -819,10 +999,13 @@ class Negocio {
         continue;
       }
       if (repartidorId != null && x.usuarioId != repartidorId) continue;
-      if (x.forma == FormaPago.efectivo) {
-        r.cobradoEfectivo += x.monto;
-      } else {
-        r.cobradoTransferencia += x.monto;
+      switch (x.forma) {
+        case FormaPago.efectivo:
+          r.cobradoEfectivo += x.monto;
+        case FormaPago.transferencia:
+          r.cobradoTransferencia += x.monto;
+        case FormaPago.saldoFavor:
+          r.saldoFavorUsado += _validoDe(x, const {});
       }
     }
     r
@@ -830,7 +1013,8 @@ class Negocio {
       ..valor = redondear(r.valor)
       ..pendiente = redondear(r.pendiente)
       ..cobradoEfectivo = redondear(r.cobradoEfectivo)
-      ..cobradoTransferencia = redondear(r.cobradoTransferencia);
+      ..cobradoTransferencia = redondear(r.cobradoTransferencia)
+      ..saldoFavorUsado = redondear(r.saldoFavorUsado);
     return r;
   }
 

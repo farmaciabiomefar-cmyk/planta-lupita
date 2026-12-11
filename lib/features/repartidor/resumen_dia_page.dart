@@ -4,59 +4,234 @@ import '../../app/formato.dart';
 import '../../app/store.dart';
 import '../../app/widgets.dart';
 import '../../data/modelos.dart';
+import 'entrega_page.dart';
 
-class ResumenDiaPage extends StatelessWidget {
+enum _Periodo { hoy, ayer, semana, mes }
+
+extension on _Periodo {
+  String get nombre => switch (this) {
+    _Periodo.hoy => 'Hoy',
+    _Periodo.ayer => 'Ayer',
+    _Periodo.semana => '7 días',
+    _Periodo.mes => 'Este mes',
+  };
+}
+
+/// Resumen de entregas y cobros. El repartidor ve solo lo suyo; dueño,
+/// administradora, distribuidor y mantenimiento ven a todos o a uno.
+class ResumenDiaPage extends StatefulWidget {
   const ResumenDiaPage({super.key});
+
+  @override
+  State<ResumenDiaPage> createState() => _ResumenDiaPageState();
+}
+
+class _ResumenDiaPageState extends State<ResumenDiaPage> {
+  var _periodo = _Periodo.hoy;
+  String? _repartidor; // null = todos
+
+  (String, String) _rango() {
+    final ahora = DateTime.now();
+    final h = fechaDe(ahora);
+    return switch (_periodo) {
+      _Periodo.hoy => (h, h),
+      _Periodo.ayer => (
+        fechaDe(ahora.subtract(const Duration(days: 1))),
+        fechaDe(ahora.subtract(const Duration(days: 1))),
+      ),
+      _Periodo.semana => (fechaDe(ahora.subtract(const Duration(days: 6))), h),
+      _Periodo.mes => (fechaDe(DateTime(ahora.year, ahora.month)), h),
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
     final n = store.negocio;
-    final f = hoy();
-    final esRepartidor = store.actual?.rol == Rol.repartidor;
-    final v = n.ventas(
-      desde: f,
-      hasta: f,
-      repartidorId: esRepartidor ? store.uid : null,
-    );
+    final rol = store.actual?.rol;
+    final esRepartidor = rol == Rol.repartidor;
+    final quien = esRepartidor ? store.uid : _repartidor;
+    final (desde, hasta) = _rango();
+    final v = n.ventas(desde: desde, hasta: hasta, repartidorId: quien);
+    bool enRango(String f) =>
+        f.compareTo(desde) >= 0 && f.compareTo(hasta) <= 0;
+    // Las entregas hechas se cuentan por la fecha REAL de entrega (un pedido
+    // de ayer entregado hoy cuenta hoy); las pendientes, por su fecha.
     final entregados = n.vigentes
         .where(
           (p) =>
               p.entregado &&
               p.entregadoEn != null &&
-              fechaDe(p.entregadoEn!) == f &&
-              (!esRepartidor || p.entregadoPor == store.uid),
+              enRango(fechaDe(p.entregadoEn!)) &&
+              (quien == null ||
+                  p.entregadoPor == quien ||
+                  (p.entregadoPor == null && p.repartidorId == quien)),
         )
-        .length;
+        .toList();
+    final porEntregar = n.vigentes
+        .where(
+          (p) =>
+              !p.entregado &&
+              enRango(p.fecha) &&
+              (quien == null || p.repartidorId == quien),
+        )
+        .toList();
+    final sinEntregar = porEntregar.length;
+    final pedidos = [...entregados, ...porEntregar]
+      ..sort((a, b) => b.numero.compareTo(a.numero));
+    final conAbono = entregados.where(
+      (p) => n.estadoDe(p) == EstadoCobro.abono,
+    );
+    final pendientes = entregados.where(
+      (p) => n.estadoDe(p) == EstadoCobro.pendiente,
+    );
+    final vueltos = n.vueltosPendientes(repartidorId: quien);
+    final debeVuelto = vueltos.fold(0.0, (s, p) => s + n.excedenteDe(p));
+    final cs = Theme.of(context).colorScheme;
+    final puedeAbrir =
+        rol == Rol.repartidor || rol == Rol.dueno || rol == Rol.mantenimiento;
+    final titulo = desde == hasta
+        ? fechaCorta(desde)
+        : '${fechaCorta(desde)} – ${fechaCorta(hasta)}';
     return Scaffold(
-      appBar: AppBar(title: Text('Resumen · ${fechaCorta(f)}')),
+      appBar: AppBar(title: Text('Resumen · $titulo')),
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
           Wrap(
+            spacing: 8,
             children: [
-              Dato('Entregas hechas', '$entregados'),
+              for (final p in _Periodo.values)
+                ChoiceChip(
+                  label: Text(p.nombre),
+                  selected: _periodo == p,
+                  onSelected: (_) => setState(() => _periodo = p),
+                ),
+            ],
+          ),
+          if (!esRepartidor) ...[
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String?>(
+              isExpanded: true,
+              initialValue: _repartidor,
+              decoration: const InputDecoration(labelText: 'Repartidor'),
+              items: [
+                const DropdownMenuItem(child: Text('Todos los repartidores')),
+                for (final r in n.repartidores)
+                  DropdownMenuItem(value: r.id, child: Text(r.nombre)),
+              ],
+              onChanged: (id) => setState(() => _repartidor = id),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Wrap(
+            children: [
+              Dato('Entregas hechas', '${entregados.length}'),
+              Dato('Sin entregar', '$sinEntregar'),
               Dato('Pollos', '${v.pollos}'),
               Dato('Libras', lb(v.libras)),
               Dato('Vendido', dinero(v.valor)),
               Dato('Efectivo cobrado', dinero(v.cobradoEfectivo)),
               Dato('Transferencias', dinero(v.cobradoTransferencia)),
+              if (v.saldoFavorUsado > 0)
+                Dato('Pagado con saldo a favor', dinero(v.saldoFavorUsado)),
               Dato(
-                'Quedó pendiente',
+                'Quedó por cobrar',
                 dinero(v.pendiente),
-                color: v.pendiente > 0
-                    ? Theme.of(context).colorScheme.error
-                    : null,
+                color: v.pendiente > 0 ? cs.error : null,
+              ),
+              Dato('Con abono', '${conAbono.length}'),
+              Dato('Pendientes sin pago', '${pendientes.length}'),
+              Dato(
+                'Vueltos por dar',
+                dinero(debeVuelto),
+                color: debeVuelto > 0 ? cs.error : null,
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 4),
           const Text(
-            'El efectivo cobrado es lo que el repartidor entrega en la oficina al final del día. '
-            'Incluye cobros de deudas anteriores.',
+            'El efectivo cobrado es lo que el repartidor entrega en la oficina. '
+            'Incluye cobros de deudas anteriores y los vueltos que todavía no '
+            'se dieron (se deben al cliente).',
           ),
+          if (quien == null && !esRepartidor) ...[
+            const Titulo('Por repartidor'),
+            for (final r in n.repartidores)
+              Builder(
+                builder: (_) {
+                  final x = n.ventas(
+                    desde: desde,
+                    hasta: hasta,
+                    repartidorId: r.id,
+                  );
+                  return ListTile(
+                    dense: true,
+                    title: Text(r.nombre),
+                    subtitle: Text(
+                      '${x.pedidos} pedidos · vendido ${dinero(x.valor)} · '
+                      'efectivo ${dinero(x.cobradoEfectivo)} · '
+                      'transferencia ${dinero(x.cobradoTransferencia)}',
+                    ),
+                    trailing: Text(
+                      'Debe cobrar\n${dinero(x.pendiente)}',
+                      textAlign: TextAlign.right,
+                    ),
+                    onTap: () => setState(() => _repartidor = r.id),
+                  );
+                },
+              ),
+          ],
+          if (vueltos.isNotEmpty) ...[
+            const Titulo('Vueltos pendientes (a favor del cliente)'),
+            for (final p in vueltos)
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.savings),
+                title: Text(
+                  '${n.nombreCliente(p.clienteId)} · '
+                  '${dinero(n.excedenteDe(p))}',
+                ),
+                subtitle: Text(
+                  'Entrega #${p.numero} del ${fechaCorta(p.fecha)} · '
+                  '${n.nombreUsuario(p.entregadoPor ?? p.repartidorId)}. '
+                  'Se descuenta en su próxima entrega.',
+                ),
+                onTap: puedeAbrir ? () => _abrir(p) : null,
+              ),
+          ],
+          Titulo('Entregas (${pedidos.length})'),
+          if (pedidos.isEmpty) const Vacio('No hay entregas en este periodo'),
+          for (final p in pedidos)
+            ListTile(
+              dense: true,
+              title: Text('#${p.numero} · ${n.nombreCliente(p.clienteId)}'),
+              subtitle: Text(
+                [
+                  '${p.pollos} pollos',
+                  if (p.librasPollo > 0) lb(p.librasPollo),
+                  'valor ${dinero(p.valor)}',
+                  'pagado ${dinero(n.pagadoDe(p))}',
+                  if (quien == null) n.nombreUsuario(p.repartidorId),
+                  p.entregado ? n.estadoDe(p).nombre : 'Sin entregar',
+                ].join(' · '),
+              ),
+              trailing: n.saldoDe(p) > 0
+                  ? Text(
+                      'Debe\n${dinero(n.saldoDe(p))}',
+                      textAlign: TextAlign.right,
+                      style: TextStyle(color: cs.error),
+                    )
+                  : null,
+              onTap: puedeAbrir ? () => _abrir(p) : null,
+            ),
         ],
       ),
     );
   }
+
+  void _abrir(Pedido p) => Navigator.push(
+    context,
+    MaterialPageRoute<void>(builder: (_) => EntregaPage(pedidoId: p.id)),
+  );
 }
