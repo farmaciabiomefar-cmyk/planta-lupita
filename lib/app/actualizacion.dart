@@ -5,13 +5,16 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import 'plataforma/recargar.dart';
+import 'plataforma/sin_conexion.dart';
 
 /// Versión con la que se compiló la app web (la pone el CI).
 const versionApp = String.fromEnvironment('APP_VERSION');
 
-/// En la web, revisa cada pocos minutos si se publicó una versión nueva y
-/// muestra un aviso para actualizar. Así ningún equipo se queda trabajando
-/// con una versión vieja (por ejemplo, viendo pedidos ya anulados).
+/// Avisos de la versión web, arriba de todas las pantallas:
+/// - Mientras la app se guarda en el equipo: "Preparando para usar sin
+///   internet… no cierres la app", con avance. Al terminar: "Lista para usar
+///   sin internet".
+/// - Si se publicó una versión nueva: botón Actualizar.
 class AvisoActualizacion extends StatefulWidget {
   const AvisoActualizacion({super.key, required this.child});
 
@@ -23,8 +26,14 @@ class AvisoActualizacion extends StatefulWidget {
 
 class _AvisoActualizacionState extends State<AvisoActualizacion> {
   Timer? _timer;
+  Timer? _timerSinConexion;
   var _hayNueva = false;
   var _actualizando = false;
+
+  EstadoSinConexion? _sinConexion;
+  var _vioPreparando = false; // solo se felicita si antes faltaba algo
+  var _ocultarListo = false;
+  var _intentos = 0;
 
   bool get _activo => kIsWeb && versionApp.isNotEmpty;
 
@@ -35,6 +44,37 @@ class _AvisoActualizacionState extends State<AvisoActualizacion> {
       _revisar();
       _timer = Timer.periodic(const Duration(minutes: 3), (_) => _revisar());
     }
+    if (kIsWeb) {
+      _revisarSinConexion();
+      _timerSinConexion = Timer.periodic(
+        const Duration(seconds: 3),
+        (_) => _revisarSinConexion(),
+      );
+    }
+  }
+
+  Future<void> _revisarSinConexion() async {
+    final e = await estadoSinConexion();
+    if (!mounted) return;
+    _intentos++;
+    if (e == null) {
+      _timerSinConexion?.cancel(); // sin trabajador (pruebas o desarrollo)
+      return;
+    }
+    if (!e.soportado) _timerSinConexion?.cancel();
+    if (e.listo) {
+      _timerSinConexion?.cancel();
+      if (_vioPreparando) {
+        Timer(const Duration(seconds: 12), () {
+          if (mounted) setState(() => _ocultarListo = true);
+        });
+      } else {
+        _ocultarListo = true;
+      }
+    } else {
+      _vioPreparando = true;
+    }
+    setState(() => _sinConexion = e);
   }
 
   Future<void> _revisar() async {
@@ -59,44 +99,113 @@ class _AvisoActualizacionState extends State<AvisoActualizacion> {
   @override
   void dispose() {
     _timer?.cancel();
+    _timerSinConexion?.cancel();
     super.dispose();
   }
 
+  Widget? _avisoSinConexion(BuildContext context) {
+    final e = _sinConexion;
+    if (e == null) return null;
+    if (!e.soportado) {
+      return _barra(
+        color: Colors.orange.shade100,
+        icono: Icons.wifi_off,
+        texto:
+            'Este navegador no guarda la app para usarla sin internet. '
+            'Ábrela en Chrome (Android) o Safari (iPhone).',
+      );
+    }
+    if (e.listo) {
+      if (_ocultarListo) return null;
+      return _barra(
+        color: Colors.green.shade100,
+        icono: Icons.check_circle,
+        texto:
+            'Lista para usar sin internet. Ya puedes cerrar la app y '
+            'llevarte el celular.',
+        accion: IconButton(
+          tooltip: 'Cerrar aviso',
+          icon: const Icon(Icons.close),
+          onPressed: () => setState(() => _ocultarListo = true),
+        ),
+      );
+    }
+    final avance = e.total == 0 ? null : e.guardados / e.total;
+    return _barra(
+      color: Colors.blue.shade50,
+      icono: Icons.downloading,
+      texto: _intentos > 40 && e.total == 0
+          ? 'Preparando para usar sin internet… necesita conexión. '
+                'No cierres la app todavía.'
+          : 'Preparando para usar sin internet'
+                '${e.total > 0 ? ' (${e.guardados} de ${e.total})' : ''}… '
+                'No cierres la app todavía.',
+      abajo: LinearProgressIndicator(value: avance),
+    );
+  }
+
+  Widget _barra({
+    required Color color,
+    required IconData icono,
+    required String texto,
+    Widget? accion,
+    Widget? abajo,
+  }) => Material(
+    color: color,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Icon(icono, color: Colors.black87),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  texto,
+                  style: const TextStyle(color: Colors.black87),
+                ),
+              ),
+              if (accion != null) accion,
+            ],
+          ),
+          if (abajo != null) ...[const SizedBox(height: 6), abajo],
+        ],
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
-    if (!_hayNueva) return widget.child;
     final cs = Theme.of(context).colorScheme;
+    final sinConexion = _avisoSinConexion(context);
+    final avisos = <Widget>[
+      if (sinConexion != null) sinConexion,
+      if (_hayNueva)
+        _barra(
+          color: cs.errorContainer,
+          icono: Icons.system_update,
+          texto:
+              'Hay una versión nueva de la app. Actualiza para ver '
+              'los últimos cambios (tus datos no se pierden).',
+          accion: FilledButton(
+            onPressed: _actualizando
+                ? null
+                : () {
+                    setState(() => _actualizando = true);
+                    recargarApp();
+                  },
+            child: Text(_actualizando ? 'Actualizando…' : 'Actualizar'),
+          ),
+        ),
+    ];
+    if (avisos.isEmpty) return widget.child;
     return Column(
       children: [
-        Material(
-          color: cs.errorContainer,
-          child: SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              child: Row(
-                children: [
-                  const Icon(Icons.system_update),
-                  const SizedBox(width: 8),
-                  const Expanded(
-                    child: Text(
-                      'Hay una versión nueva de la app. Actualiza para ver '
-                      'los últimos cambios (tus datos no se pierden).',
-                    ),
-                  ),
-                  FilledButton(
-                    onPressed: _actualizando
-                        ? null
-                        : () {
-                            setState(() => _actualizando = true);
-                            recargarApp();
-                          },
-                    child: Text(_actualizando ? 'Actualizando…' : 'Actualizar'),
-                  ),
-                ],
-              ),
-            ),
-          ),
+        SafeArea(
+          bottom: false,
+          child: Column(mainAxisSize: MainAxisSize.min, children: avisos),
         ),
         Expanded(
           child: MediaQuery.removePadding(

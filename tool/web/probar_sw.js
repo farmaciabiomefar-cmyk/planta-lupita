@@ -24,6 +24,7 @@ function cargarSW(codigo) {
   return {
     async instalar() { const e = evento(); handlers.install(e); await e.promesa; const a = evento(); handlers.activate(a); await a.promesa; },
     async mensaje(urls) { const e = evento({ data: { guardar: urls } }); handlers.message(e); await e.promesa; },
+    async estado(urls) { let r = null; const e = evento({ data: { estado: urls }, ports: [{ postMessage: (x) => (r = x) }] }); handlers.message(e); await e.promesa; return r; },
     async pedir(url, mode = 'no-cors') { const e = evento({ request: { method: 'GET', url, mode } }); let r = null; e.respondWith = (x) => (r = x); handlers.fetch(e); return r ? await r : 'NO-INTERCEPTADO'; },
   };
 }
@@ -42,9 +43,14 @@ let fallas = 0; const ver = (msg, ok) => { console.log((ok ? 'OK  ' : 'MAL ') + 
   let sw = cargarSW(construir('v1', base));
   await sw.instalar();
   ver('v1: no descarga motores al instalar', !descargas.includes('canvaskit/skwasm.wasm') && !descargas.includes('canvaskit/chromium/canvaskit.wasm'));
+  const usadas = ['https://app.test/canvaskit/chromium/canvaskit.wasm', 'https://app.test/canvaskit/chromium/canvaskit.js', 'https://fonts.gstatic.com/s/roboto/v32/x.woff2', 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js'];
+  let est = await sw.estado(usadas);
+  ver(`Antes de guardar lo usado: no está lista (${est.guardados} de ${est.total})`, est.listo === false && est.total === 8 && est.guardados === 4);
   // La página avisa qué usó (motor chromium + letras y Firebase de Google)
   servidor['https://fonts.gstatic.com/s/roboto/v32/x.woff2'] = 'roboto'; servidor['https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js'] = 'fb';
   await sw.mensaje(['https://app.test/canvaskit/chromium/canvaskit.wasm', 'https://app.test/canvaskit/chromium/canvaskit.js', 'https://fonts.gstatic.com/s/roboto/v32/x.woff2', 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js']);
+  est = await sw.estado(usadas);
+  ver(`Después de guardar: lista para usar sin internet (${est.guardados} de ${est.total})`, est.listo === true && est.guardados === 8);
   // 2. Sin internet: cerrar y abrir
   online = false;
   for (const [u, esperado] of [['https://app.test/', 'html'], ['https://app.test/main.dart.js', 'app1'], ['https://app.test/canvaskit/chromium/canvaskit.wasm', 'motorA1'], ['https://fonts.gstatic.com/s/roboto/v32/x.woff2', 'roboto'], ['https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js', 'fb']]) {
