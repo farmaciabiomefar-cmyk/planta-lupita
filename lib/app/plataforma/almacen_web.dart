@@ -21,14 +21,29 @@ class Almacen {
   /// Último error al guardar (null si todo bien).
   String? error;
 
+  static const _usaIdb = 'planta_lupita_usa_indexeddb';
+
   static Future<Almacen> abrir(List<String> claves) async {
     final prefs = await SharedPreferences.getInstance();
     web.IDBDatabase? db;
-    try {
-      db = await _abrirDb().timeout(const Duration(seconds: 10));
-    } catch (_) {
-      db = null; // sin IndexedDB (modo privado viejo): se usa lo simple
+    for (var intento = 0; intento < 3 && db == null; intento++) {
+      try {
+        db = await _abrirDb().timeout(const Duration(seconds: 10));
+      } catch (_) {
+        db = null;
+      }
     }
+    if (db == null && prefs.getBool(_usaIdb) == true) {
+      // Los datos de este equipo están en IndexedDB: nunca se abre vacío ni
+      // con una copia vieja; se pide volver a abrir la app.
+      throw StateError(
+        'No se pudieron abrir los datos guardados en este equipo. Cierra '
+        'la app por completo y vuelve a abrirla. No se perdió nada.',
+      );
+    }
+    // Sin IndexedDB desde siempre (navegador sin soporte): almacenamiento
+    // simple. Con IndexedDB: se marca antes de migrar.
+    if (db != null) await prefs.setBool(_usaIdb, true);
     final a = Almacen._(db, prefs);
     for (final k in claves) {
       String? v;
@@ -72,21 +87,37 @@ class Almacen {
     if (!_escribiendo) _vaciar(db);
   }
 
+  /// Claves que no se pudieron guardar (con su error).
+  final _fallidas = <String, String>{};
+
   Future<void> _vaciar(web.IDBDatabase db) async {
     _escribiendo = true;
+    var fallo = false;
     try {
       while (_porEscribir.isNotEmpty) {
         final k = _porEscribir.keys.first;
         final v = _porEscribir.remove(k)!;
         try {
           await _escribir(db, k, v);
-          error = null;
+          _fallidas.remove(k);
         } catch (e) {
-          error = 'No se pudo guardar en este equipo: $e';
+          _fallidas[k] = '$e';
+          // Se vuelve a intentar con la versión más nueva de esa clave.
+          _porEscribir.putIfAbsent(k, () => v);
+          fallo = true;
+          break;
         }
       }
     } finally {
       _escribiendo = false;
+      error = _fallidas.isEmpty
+          ? null
+          : 'No se pudo guardar en este equipo: ${_fallidas.values.first}';
+      if (fallo) {
+        Timer(const Duration(seconds: 5), () {
+          if (!_escribiendo && _porEscribir.isNotEmpty) _vaciar(db);
+        });
+      }
     }
   }
 

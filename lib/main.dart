@@ -9,7 +9,14 @@ import 'features/inicio/inicio_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final store = await AppStore.cargar();
+  final AppStore store;
+  try {
+    store = await AppStore.cargar();
+  } catch (e) {
+    // No se pudieron abrir los datos del equipo: se avisa sin tocar nada.
+    runApp(_ErrorAlAbrir('$e'));
+    return;
+  }
   runApp(StoreScope(store: store, child: const PlantaLupitaApp()));
 }
 
@@ -61,4 +68,27 @@ class _Raiz extends StatelessWidget {
     }
     return const InicioPage();
   }
+}
+
+class _ErrorAlAbrir extends StatelessWidget {
+  const _ErrorAlAbrir(this.mensaje);
+
+  final String mensaje;
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    debugShowCheckedModeBanner: false,
+    home: Scaffold(
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            mensaje.replaceFirst('Bad state: ', ''),
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 18),
+          ),
+        ),
+      ),
+    ),
+  );
 }
