@@ -4,6 +4,24 @@ import 'dart:js_interop';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:web/web.dart' as web;
 
+@JS('lupitaUnicaPestana')
+external JSFunction? get _funcionUnicaPestana;
+
+/// true si esta es la única pestaña de la app (o el navegador no permite
+/// saberlo).
+Future<bool> _unicaPestana() async {
+  final f = _funcionUnicaPestana;
+  if (f == null) return true;
+  try {
+    final r = await (f.callAsFunction() as JSPromise<JSBoolean>).toDart.timeout(
+      const Duration(seconds: 5),
+    );
+    return r.toDart;
+  } catch (_) {
+    return true;
+  }
+}
+
 const _base = 'planta_lupita';
 const _tabla = 'datos';
 
@@ -34,6 +52,12 @@ class Almacen {
   static const _usaIdb = 'planta_lupita_usa_indexeddb';
 
   static Future<Almacen> abrir(List<String> claves) async {
+    if (!await _unicaPestana()) {
+      throw StateError(
+        'La app ya está abierta en otra pestaña o ventana de este equipo. '
+        'Ciérrala y usa una sola, para no guardar una encima de la otra.',
+      );
+    }
     final prefs = await SharedPreferences.getInstance();
     web.IDBDatabase? db;
     for (var intento = 0; intento < 3 && db == null; intento++) {

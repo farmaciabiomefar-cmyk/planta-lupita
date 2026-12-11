@@ -827,7 +827,8 @@ class Negocio {
         'El vuelto pendiente no puede ser mayor que el vuelto',
       );
     }
-    if (aplicado <= 0) return 0;
+    // Sin saldo y sin nada de más que guardar: no hay cobro que registrar.
+    if (aplicado <= 0 && pendiente <= 0) return 0;
     pagos.add(
       Pago(
         id: nuevoId(),

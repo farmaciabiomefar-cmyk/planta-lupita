@@ -32,12 +32,19 @@ class _EntregasPageState extends State<EntregasPage> {
     bool porAtender(Pedido p) =>
         p.fecha == f ||
         (p.fecha.compareTo(f) < 0 && (!p.entregado || n.saldoDe(p) > 0));
-    final lista = n.vigentes.where((p) => mio(p) && porAtender(p)).toList()
-      ..sort((a, b) {
-        if (a.entregado != b.entregado) return a.entregado ? 1 : -1;
-        final fe = a.fecha.compareTo(b.fecha);
-        return fe != 0 ? fe : a.numero.compareTo(b.numero);
-      });
+    // También los anulados a los que se les devolvió de más: hay que cobrarlo.
+    final lista =
+        n.pedidos
+            .where(
+              (p) =>
+                  (!p.anulado || n.saldoDe(p) > 0) && mio(p) && porAtender(p),
+            )
+            .toList()
+          ..sort((a, b) {
+            if (a.entregado != b.entregado) return a.entregado ? 1 : -1;
+            final fe = a.fecha.compareTo(b.fecha);
+            return fe != 0 ? fe : a.numero.compareTo(b.numero);
+          });
     final pendientes = lista.where((p) => !p.entregado).length;
     final porCobrar = lista
         .where((p) => p.entregado && n.saldoDe(p) > 0)

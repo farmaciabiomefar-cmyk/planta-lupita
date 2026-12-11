@@ -603,4 +603,17 @@ void main() {
       expect(n.saldoAFavorDe(c.id), 5);
     },
   );
+
+  test('Transferencia que llega cuando la deuda ya se pagó queda a favor', () {
+    final n = Negocio.inicial();
+    final d = n.usuarios.first.id;
+    final c = n.agregarCliente(d, nombre: 'Lupe');
+    final p = n.crearPedido(d, clienteId: c.id, pollos: 1);
+    n.repartir(d, p, pollos: 1, librasPollo: 4, librasMenudencia: 0);
+    n.registrarPago(d, p, 6, FormaPago.efectivo);
+    expect(n.registrarPago(d, p, 10, FormaPago.transferencia), 0);
+    expect(n.saldoAFavorDe(c.id), 10);
+    final f = hoy();
+    expect(n.ventas(desde: f, hasta: f).cobradoTransferencia, 10);
+  });
 }
