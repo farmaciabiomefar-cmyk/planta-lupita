@@ -192,6 +192,11 @@ void main() {
 
     await _como(t, store, adm);
     await _abrir(t, 'Cobranza');
+    await t.scrollUntilVisible(
+      find.text('Escribir por WhatsApp'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Doña Lupe'), findsOneWidget);
     expect(find.text('Debe \$12.00'), findsOneWidget);
     expect(find.text('Escribir por WhatsApp'), findsOneWidget);
@@ -201,6 +206,7 @@ void main() {
     // 6. Resumen de entregas de la administradora: todo cuadra.
     await _abrir(t, 'Resumen de entregas');
     expect(find.text('Entregas hechas'), findsOneWidget);
+    expect(find.text('3'), findsWidgets);
     final v = n.ventas(desde: hoy(), hasta: hoy());
     expect(v.valor, 68);
     expect(v.cobradoEfectivo, 37.50 + 18.50);
