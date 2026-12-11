@@ -90,6 +90,25 @@ void main() {
       Sincronizador.campoMarca: Timestamp.fromDate(DateTime(2025)),
     });
 
+    await _esperar();
+    expect(
+      a.negocio.cliente('viejo'),
+      isNull,
+      reason: 'la escucha de A solo recibe lo que cambió desde su marca',
+    );
+    final consultaA = await db
+        .collection('clientes')
+        .where(
+          Sincronizador.campoMarca,
+          isGreaterThan: Timestamp.fromDate(DateTime(2026)),
+        )
+        .get();
+    expect(
+      consultaA.docs.map((x) => x.id),
+      isNot(contains('viejo')),
+      reason: 'la base simulada filtra por la marca',
+    );
+
     // Un tercer equipo que ya se había sincronizado reanuda: solo pide lo
     // que cambió desde su marca, no los documentos viejos sin cambios.
     await a.sync.detener();
