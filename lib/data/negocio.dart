@@ -817,7 +817,11 @@ class Negocio {
     }
     final saldo = saldoDe(p);
     final aplicado = redondear(monto > saldo ? saldo : monto);
-    final pendiente = redondear(vueltoPendiente);
+    // Con transferencia no hay vuelto en efectivo: todo lo transferido de
+    // más queda a favor del cliente (en cualquier cobro).
+    final pendiente = forma == FormaPago.transferencia
+        ? redondear(monto - aplicado)
+        : redondear(vueltoPendiente);
     if (pendiente < 0 || pendiente > redondear(monto - aplicado)) {
       throw ArgumentError(
         'El vuelto pendiente no puede ser mayor que el vuelto',

@@ -584,4 +584,20 @@ void main() {
       expect(n.saldoAFavorDe(c.id), 5);
     },
   );
+
+  test(
+    'Transferencia de más al cobrar una deuda anterior también queda a favor',
+    () {
+      final n = Negocio.inicial();
+      final d = n.usuarios.first.id;
+      final c = n.agregarCliente(d, nombre: 'Lupe');
+      final p = n.crearPedido(d, clienteId: c.id, pollos: 1);
+      n.repartir(d, p, pollos: 1, librasPollo: 10, librasMenudencia: 0);
+      n.marcarEntregado(d, p);
+      expect(n.registrarPago(d, p, 20, FormaPago.transferencia), 15);
+      final f = hoy();
+      expect(n.ventas(desde: f, hasta: f).cobradoTransferencia, 20);
+      expect(n.saldoAFavorDe(c.id), 5);
+    },
+  );
 }

@@ -261,7 +261,8 @@ class _EntregaPageState extends State<EntregaPage> {
     final cambio = vuelto(m, aplicado);
     aviso(
       context,
-      'Cobrado ${dinero(aplicado)}${cambio > 0 ? ' · vuelto ${dinero(cambio)}' : ''}',
+      'Cobrado ${dinero(aplicado)}'
+      '${cambio > 0 ? (forma == FormaPago.transferencia ? ' · ${dinero(cambio)} de más quedan a favor del cliente' : ' · vuelto ${dinero(cambio)}') : ''}',
     );
   }
 
