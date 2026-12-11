@@ -871,6 +871,24 @@ class Negocio {
           )
           .toList();
 
+  /// true si [p] recibió saldo a favor que salió (directa o
+  /// indirectamente) de [origenId]: usarlo para pagar a [origenId] haría
+  /// un círculo y el dinero se contaría mal.
+  bool _recibioDe(Pedido p, String origenId, Set<String> visitados) {
+    if (!visitados.add(p.id)) return false;
+    for (final x in pagos) {
+      if (x.pedidoId != p.id ||
+          x.forma != FormaPago.saldoFavor ||
+          x.origenId == null) {
+        continue;
+      }
+      if (x.origenId == origenId) return true;
+      final o = pedido(x.origenId!);
+      if (o != null && _recibioDe(o, origenId, visitados)) return true;
+    }
+    return false;
+  }
+
   /// Usa el saldo a favor del cliente para pagar [destino], empezando por el
   /// más antiguo. Devuelve cuánto se descontó.
   double aplicarSaldoAFavor(String por, Pedido destino) {
@@ -883,6 +901,7 @@ class Negocio {
               (p) =>
                   p.clienteId == destino.clienteId &&
                   p.id != destino.id &&
+                  !_recibioDe(p, destino.id, {}) &&
                   excedenteDe(p) > 0,
             )
             .toList()
