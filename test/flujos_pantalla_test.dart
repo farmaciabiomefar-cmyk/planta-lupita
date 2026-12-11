@@ -13,7 +13,7 @@ Future<void> _como(WidgetTester t, AppStore store, Usuario u) async {
   await t.pumpWidget(
     StoreScope(
       store: store,
-      child: PlantaLupitaApp(key: ValueKey(u.id)),
+      child: PlantaLupitaApp(key: UniqueKey()),
     ),
   );
   await t.pumpAndSettle();
