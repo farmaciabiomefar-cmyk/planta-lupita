@@ -761,8 +761,17 @@ class Negocio {
   /// devolución es un registro propio: si dos repartidores la entregan sin
   /// conexión, al sincronizar quedan las dos y el pedido muestra que el
   /// cliente recibió de más, para que se arregle con él.
-  void devolverExcedente(String por, Pedido p, FormaPago forma) {
-    final e = excedenteDe(p);
+  ///
+  /// [monto] es lo que el repartidor confirmó haber entregado; se registra
+  /// tal cual aunque mientras tanto otro equipo haya usado parte de ese
+  /// saldo (si fue de más, el pedido mostrará la diferencia como deuda).
+  void devolverExcedente(
+    String por,
+    Pedido p,
+    FormaPago forma, {
+    double? monto,
+  }) {
+    final e = monto == null ? excedenteDe(p) : redondear(monto);
     if (e <= 0) return;
     pagos.add(
       Pago(
@@ -808,7 +817,11 @@ class Negocio {
     }
     final saldo = saldoDe(p);
     final aplicado = redondear(monto > saldo ? saldo : monto);
-    final pendiente = redondear(vueltoPendiente);
+    // Con transferencia no hay vuelto en efectivo: todo lo transferido de
+    // más queda a favor del cliente (en cualquier cobro).
+    final pendiente = forma == FormaPago.transferencia
+        ? redondear(monto - aplicado)
+        : redondear(vueltoPendiente);
     if (pendiente < 0 || pendiente > redondear(monto - aplicado)) {
       throw ArgumentError(
         'El vuelto pendiente no puede ser mayor que el vuelto',

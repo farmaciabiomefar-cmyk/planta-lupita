@@ -101,8 +101,12 @@ class _PedidoAnulado extends StatelessWidget {
                     return;
                   }
                   store.hacer(
-                    (n) =>
-                        n.devolverExcedente(store.uid, p, FormaPago.efectivo),
+                    (n) => n.devolverExcedente(
+                      store.uid,
+                      p,
+                      FormaPago.efectivo,
+                      monto: cobrado,
+                    ),
                   );
                   if (context.mounted) aviso(context, 'Devolución registrada');
                 },
