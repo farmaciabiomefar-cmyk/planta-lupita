@@ -68,7 +68,10 @@ void main() {
     expect(r.quien, 'Repartidor 1');
     expect(r.docs.keys.where((k) => k.startsWith('usuarios')), isEmpty);
 
-    expect(adm.recuperarRespaldo(d, r.quien, r.docs), r.docs.length);
+    expect(
+      adm.recuperarRespaldo(d, r.quien, r.docs, completos: r.completos),
+      r.docs.length,
+    );
     final pb = adm.pedido(a.id)!;
     expect(pb.entregado, isTrue);
     expect(pb.entregadoPor, rep.id);
@@ -81,7 +84,7 @@ void main() {
     }
 
     // Aplicarlo dos veces no duplica el cobro.
-    adm.recuperarRespaldo(d, r.quien, r.docs);
+    adm.recuperarRespaldo(d, r.quien, r.docs, completos: r.completos);
     expect(adm.pagos.where((p) => p.pedidoId == a.id).length, 1);
 
     // Queda igual que en el teléfono: si reaparece y sube lo suyo, no
@@ -101,7 +104,24 @@ void main() {
     final viejo = Negocio.inicial();
     final antesViejo = viejo.serializar();
     expect(
-      () => viejo.recuperarRespaldo(viejo.usuarios.first.id, 'R', r.docs),
+      () => viejo.recuperarRespaldo(
+        viejo.usuarios.first.id,
+        'R',
+        r.docs,
+        completos: r.completos,
+      ),
+      throwsFormatException,
+    );
+    expect(viejo.serializar(), antesViejo);
+    expect(r.completos, contains('clientes/${nuevo.id}'));
+    expect(r.completos, isNot(contains('pedidos/${a.id}')));
+
+    // Solo el nombre corregido de un cliente que aquí no existe: no se
+    // inventan zona ni teléfono, se rechaza.
+    expect(
+      () => viejo.recuperarRespaldo(viejo.usuarios.first.id, 'R', {
+        'clientes/xyz': {'id': 'xyz', 'nombre': 'Otro nombre'},
+      }),
       throwsFormatException,
     );
     expect(viejo.serializar(), antesViejo);

@@ -1267,8 +1267,9 @@ class Negocio {
   int recuperarRespaldo(
     String por,
     String deQuien,
-    Map<String, Map<String, Object?>> docs,
-  ) {
+    Map<String, Map<String, Object?>> docs, {
+    Set<String> completos = const {},
+  }) {
     // Primero lo que otros registros usan: clientes antes que pedidos,
     // pedidos antes que pagos; el historial al final.
     const orden = [
@@ -1294,6 +1295,12 @@ class Negocio {
     for (final clave in claves) {
       final p = clave.split('/');
       if (p.length != 2 || !orden.contains(p[0])) {
+        faltan.add(clave);
+        continue;
+      }
+      // Solo lo cambiado de un registro que aquí no existe: no se inventa
+      // el resto con valores por defecto.
+      if (!completos.contains(clave) && prueba.documento(clave) == null) {
         faltan.add(clave);
         continue;
       }

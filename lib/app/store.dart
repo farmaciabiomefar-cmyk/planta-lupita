@@ -67,8 +67,30 @@ class AppStore extends ChangeNotifier {
     if (!puedeRecuperarRespaldo(actual) || !sesionValida) {
       throw const FormatException('Tu usuario no puede recuperar respaldos.');
     }
-    var n = 0;
-    hacer((neg) => n = neg.recuperarRespaldo(uid, r.quien, r.docs));
+    if (debeCambiarPin) {
+      throw const FormatException('Primero elige tu PIN.');
+    }
+    final antes = negocio.documentos();
+    // Si falla, lanza antes de cambiar nada.
+    final n = negocio.recuperarRespaldo(
+      uid,
+      r.quien,
+      r.docs,
+      completos: r.completos,
+    );
+    pendientes.marcar(antes, negocio.documentos());
+    // Todo lo del respaldo se envía, aunque este equipo ya tuviera el mismo
+    // valor (puede ser un valor viejo que el servidor ya no tiene).
+    for (final e in r.docs.entries) {
+      if (r.completos.contains(e.key)) {
+        pendientes.marcarCompleto(e.key);
+      } else {
+        pendientes.marcarCampos(e.key, e.value.keys.where((k) => k != 'id'));
+      }
+    }
+    notifyListeners();
+    _guardarLocal();
+    _sync?.enviar();
     return n;
   }
 

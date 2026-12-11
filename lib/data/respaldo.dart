@@ -25,6 +25,7 @@ const coleccionesRespaldo = [
 ];
 
 const _marca = 'LUPITA1.';
+const _completo = '*';
 
 // Nombres de campo abreviados para que el SMS sea más corto. Solo se
 // pueden AGREGAR al final (cambiar el orden rompería respaldos ya enviados).
@@ -107,6 +108,8 @@ String? crearRespaldo(
       for (final e in p.porEnviar(clave, local).entries)
         // El id ya va en la clave "coleccion/id".
         if (e.key != 'id') _corto(e.key): e.value,
+      // Registro nuevo y completo (no solo los campos cambiados).
+      if (p.campos[clave]!.contains(todoElDocumento)) _completo: 1,
     };
   }
   if (docs.isEmpty) return null;
@@ -115,7 +118,8 @@ String? crearRespaldo(
     for (final e in docs.entries)
       // El historial va en el código; no hace falta leerlo en el SMS.
       if (!e.key.startsWith('historial/'))
-        '- ${_describir(n, e.key, {for (final f in e.value.entries) _largo(f.key): f.value})}',
+        '- ${_describir(n, e.key, {for (final f in e.value.entries)
+          if (f.key != _completo) _largo(f.key): f.value})}',
   ];
   final codigo = base64Url
       .encode(
@@ -180,10 +184,16 @@ String _describir(Negocio n, String clave, Map<String, Object?> d) {
 
 /// Contenido de un respaldo pegado (el SMS completo o solo el código).
 class Respaldo {
-  Respaldo(this.quien, this.cuando, this.docs);
+  Respaldo(this.quien, this.cuando, this.docs, this.completos);
   final String quien;
   final DateTime? cuando;
+
+  /// "coleccion/id" → campos a aplicar.
   final Map<String, Map<String, Object?>> docs;
+
+  /// Registros que van completos (creados en ese equipo). Los demás traen
+  /// solo lo cambiado y necesitan que el registro ya exista aquí.
+  final Set<String> completos;
 }
 
 /// Lee un respaldo. Lanza [FormatException] si el código está incompleto
@@ -213,13 +223,16 @@ Respaldo leerRespaldo(String texto) {
     throw const FormatException('El código no es un respaldo de la planta.');
   }
   final docs = <String, Map<String, Object?>>{};
+  final completos = <String>{};
   crudo.forEach((clave, v) {
     final p = '$clave'.split('/');
     if (p.length != 2 || !coleccionesRespaldo.contains(p[0]) || v is! Map) {
       throw const FormatException('El respaldo trae datos no permitidos.');
     }
+    if (v[_completo] == 1) completos.add('$clave');
     docs['$clave'] = {
-      for (final e in v.entries) _largo('${e.key}'): e.value,
+      for (final e in v.entries)
+        if (e.key != _completo) _largo('${e.key}'): e.value,
       'id': p[1],
     };
   });
@@ -227,6 +240,7 @@ Respaldo leerRespaldo(String texto) {
     j['q'] is String ? j['q'] as String : '',
     DateTime.tryParse(j['t'] is String ? j['t'] as String : ''),
     docs,
+    completos,
   );
 }
 
