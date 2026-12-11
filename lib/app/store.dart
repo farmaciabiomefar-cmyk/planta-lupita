@@ -3,7 +3,8 @@ import 'dart:convert';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/widgets.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import 'plataforma/almacen.dart';
 
 import '../data/modelos.dart';
 import '../data/negocio.dart';
@@ -19,7 +20,7 @@ class AppStore extends ChangeNotifier {
 
   static const _clave = 'planta_lupita_datos_v1';
 
-  final SharedPreferences _prefs;
+  final Almacen _prefs;
   Negocio negocio;
 
   /// Usuario con la sesión abierta y el rol con el que entró.
@@ -58,8 +59,8 @@ class AppStore extends ChangeNotifier {
   bool _modoLocalElegido = false;
 
   static Future<AppStore> cargar() async {
-    final prefs = await SharedPreferences.getInstance();
-    final texto = prefs.getString(_clave);
+    final prefs = await Almacen.abrir([_clave, _clavePendientes]);
+    final texto = prefs.leer(_clave);
     Negocio n;
     String? aviso;
     try {
@@ -68,7 +69,7 @@ class AppStore extends ChangeNotifier {
       // Nunca se pierden datos: se guarda una copia exacta de lo que no se
       // pudo leer antes de empezar con datos nuevos.
       final copia = '$_respaldo${DateTime.now().millisecondsSinceEpoch}';
-      await prefs.setString(copia, texto!);
+      prefs.escribir(copia, texto!);
       n = Negocio.inicial();
       aviso =
           'No se pudieron leer los datos guardados. Se guardó una copia de '
@@ -76,7 +77,7 @@ class AppStore extends ChangeNotifier {
     }
     final store = AppStore._(prefs, n)..avisoCarga = aviso;
     try {
-      final ps = prefs.getString(_clavePendientes);
+      final ps = prefs.leer(_clavePendientes);
       if (ps != null) {
         store.pendientes = Pendientes.fromJson(
           jsonDecode(ps) as Map<String, dynamic>,
@@ -184,8 +185,8 @@ class AppStore extends ChangeNotifier {
   Pendientes pendientes = Pendientes();
 
   void _guardarLocal() {
-    _prefs.setString(_clave, negocio.serializar());
-    _prefs.setString(_clavePendientes, jsonEncode(pendientes.toJson()));
+    _prefs.escribir(_clave, negocio.serializar());
+    _prefs.escribir(_clavePendientes, jsonEncode(pendientes.toJson()));
   }
 
   static const _respaldo = 'planta_lupita_respaldo_';
@@ -194,6 +195,9 @@ class AppStore extends ChangeNotifier {
   String? avisoCarga;
 
   String get uid => actual?.id ?? '';
+
+  /// Si no se pudo guardar en el equipo (por ejemplo, sin espacio).
+  String? get errorGuardado => _prefs.error;
 
   bool get esDueno =>
       actual?.rol == Rol.dueno || actual?.rol == Rol.mantenimiento;

@@ -230,6 +230,18 @@ class _EstadoSync extends StatelessWidget {
     final store = StoreScope.of(context);
     final conectado = store.servidorConfigurado;
     final error = store.errorSync;
+    if (store.errorGuardado != null) {
+      return Tooltip(
+        message: store.errorGuardado!,
+        child: const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 4),
+          child: Chip(
+            avatar: Icon(Icons.error, size: 18, color: Colors.red),
+            label: Text('No se guarda en el equipo'),
+          ),
+        ),
+      );
+    }
     final texto = !conectado
         ? 'Modo local'
         : error != null
