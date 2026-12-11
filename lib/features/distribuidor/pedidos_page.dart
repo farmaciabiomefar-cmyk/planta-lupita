@@ -18,6 +18,8 @@ class PedidosPage extends StatefulWidget {
 class _PedidosPageState extends State<PedidosPage> {
   String _fecha = hoy();
 
+  String _manana() => fechaDe(DateTime.now().add(const Duration(days: 1)));
+
   Future<void> _elegirFecha() async {
     final p = _fecha.split('-').map(int.parse).toList();
     final d = await showDatePicker(
@@ -57,6 +59,35 @@ class _PedidosPageState extends State<PedidosPage> {
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
         children: [
           Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              ChoiceChip(
+                label: const Text('Hoy'),
+                selected: _fecha == hoy(),
+                onSelected: (_) => setState(() => _fecha = hoy()),
+              ),
+              ChoiceChip(
+                label: const Text('Mañana'),
+                selected: _fecha == _manana(),
+                onSelected: (_) => setState(() => _fecha = _manana()),
+              ),
+            ],
+          ),
+          // Los pedidos que llegan de noche son para la carga de la madrugada.
+          if (_fecha == hoy() && DateTime.now().hour >= 17)
+            Card(
+              color: cs.tertiaryContainer,
+              child: Padding(
+                padding: const EdgeInsets.all(10),
+                child: Text(
+                  'Ya es tarde: si estos pedidos son para la carga de la '
+                  'madrugada, toca «Mañana» antes de crearlos.',
+                  style: TextStyle(color: cs.onTertiaryContainer),
+                ),
+              ),
+            ),
+          Wrap(
             children: [
               Dato('Stock del día', '$stock'),
               Dato('Asignados', '$asignados'),
@@ -88,7 +119,7 @@ class _PedidosPageState extends State<PedidosPage> {
                     builder: (_) => RepartoPage(pedidoId: p.id),
                   ),
                 ),
-                leading: CircleAvatar(child: Text('${p.numero}')),
+                leading: CircleAvatar(child: Text(n.numeroDe(p))),
                 title: Text(n.nombreCliente(p.clienteId)),
                 subtitle: Text(
                   conSello(

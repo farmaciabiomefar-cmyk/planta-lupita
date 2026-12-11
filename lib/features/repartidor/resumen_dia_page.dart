@@ -193,7 +193,7 @@ class _ResumenDiaPageState extends State<ResumenDiaPage> {
                   '${dinero(n.excedenteDe(p))}',
                 ),
                 subtitle: Text(
-                  'Entrega #${p.numero} del ${fechaCorta(p.fecha)} · '
+                  'Entrega #${n.numeroDe(p)} del ${fechaCorta(p.fecha)} · '
                   '${n.nombreUsuario(p.entregadoPor ?? p.repartidorId)}. '
                   'Se descuenta en su próxima entrega.',
                 ),
@@ -205,7 +205,9 @@ class _ResumenDiaPageState extends State<ResumenDiaPage> {
           for (final p in pedidos)
             ListTile(
               dense: true,
-              title: Text('#${p.numero} · ${n.nombreCliente(p.clienteId)}'),
+              title: Text(
+                '#${n.numeroDe(p)} · ${n.nombreCliente(p.clienteId)}',
+              ),
               subtitle: Text(
                 [
                   '${p.pollos} pollos',

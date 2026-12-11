@@ -19,8 +19,13 @@ class _PedidoAnulado extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
     final cobrado = store.negocio.excedenteDe(p);
+    final rol = store.actual?.rol;
+    final puedeCobrar =
+        rol == Rol.repartidor || rol == Rol.dueno || rol == Rol.mantenimiento;
     return Scaffold(
-      appBar: AppBar(title: Text('Pedido #${p.numero}')),
+      appBar: AppBar(
+        title: Text('Pedido #${StoreScope.of(context).negocio.numeroDe(p)}'),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -29,6 +34,49 @@ class _PedidoAnulado extends StatelessWidget {
             'Ya no cuenta en el stock, el reparto, las deudas ni los reportes. '
             'Queda guardado en el historial.',
           ),
+          if (store.negocio.saldoDe(p) > 0) ...[
+            const SizedBox(height: 16),
+            Card(
+              color: Theme.of(context).colorScheme.errorContainer,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(
+                  'Al cliente se le devolvió ${dinero(store.negocio.saldoDe(p))} '
+                  'de más (dos devoluciones sin conexión). Aparece en sus '
+                  'deudas y en Cobranza para cobrárselo.',
+                ),
+              ),
+            ),
+            if (puedeCobrar)
+              FilledButton(
+                onPressed: () async {
+                  final debe = store.negocio.saldoDe(p);
+                  if (!await confirmar(
+                    context,
+                    'Cobrar lo devuelto de más',
+                    'Se registra que el cliente pagó ${dinero(debe)} en efectivo.',
+                  )) {
+                    return;
+                  }
+                  if (!context.mounted) return;
+                  // Pudo llegar otro cobro mientras se confirmaba.
+                  if (store.negocio.saldoDe(p) != debe) {
+                    aviso(
+                      context,
+                      'El saldo cambió mientras confirmabas (llegó otro cobro). '
+                      'Revísalo y vuelve a cobrar.',
+                    );
+                    return;
+                  }
+                  store.hacer(
+                    (n) =>
+                        n.registrarPago(store.uid, p, debe, FormaPago.efectivo),
+                  );
+                  if (context.mounted) aviso(context, 'Cobro registrado');
+                },
+                child: Text('Cobrar ${dinero(store.negocio.saldoDe(p))}'),
+              ),
+          ],
           if (cobrado > 0) ...[
             const SizedBox(height: 16),
             Card(
@@ -41,23 +89,25 @@ class _PedidoAnulado extends StatelessWidget {
                 ),
               ),
             ),
-            FilledButton(
-              onPressed: () async {
-                if (!await confirmar(
-                  context,
-                  'Devolver dinero',
-                  'Se registra que se devolvieron ${dinero(cobrado)} al cliente. '
-                      'Los cobros originales quedan en el historial.',
-                )) {
-                  return;
-                }
-                store.hacer(
-                  (n) => n.devolverExcedente(store.uid, p, FormaPago.efectivo),
-                );
-                if (context.mounted) aviso(context, 'Devolución registrada');
-              },
-              child: const Text('Devolver al cliente'),
-            ),
+            if (puedeCobrar)
+              FilledButton(
+                onPressed: () async {
+                  if (!await confirmar(
+                    context,
+                    'Devolver dinero',
+                    'Se registra que se devolvieron ${dinero(cobrado)} al cliente. '
+                        'Los cobros originales quedan en el historial.',
+                  )) {
+                    return;
+                  }
+                  store.hacer(
+                    (n) =>
+                        n.devolverExcedente(store.uid, p, FormaPago.efectivo),
+                  );
+                  if (context.mounted) aviso(context, 'Devolución registrada');
+                },
+                child: const Text('Devolver al cliente'),
+              ),
           ],
         ],
       ),
@@ -77,7 +127,7 @@ Future<bool> anularPedido(BuildContext context, Pedido p) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (c) => AlertDialog(
-      title: Text('Anular pedido #${p.numero}'),
+      title: Text('Anular pedido #${store.negocio.numeroDe(p)}'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -120,6 +170,6 @@ Future<bool> anularPedido(BuildContext context, Pedido p) async {
   }
   store.hacer((n) => n.anularPedido(store.uid, p, motivo.text));
   if (!p.anulado) return false;
-  aviso(context, 'Pedido #${p.numero} anulado');
+  aviso(context, 'Pedido #${store.negocio.numeroDe(p)} anulado');
   return true;
 }

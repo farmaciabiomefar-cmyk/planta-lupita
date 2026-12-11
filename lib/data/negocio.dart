@@ -489,6 +489,21 @@ class Negocio {
   /// Pedidos que cuentan (los anulados se conservan pero no cuentan).
   Iterable<Pedido> get vigentes => pedidos.where((p) => !p.anulado);
 
+  /// Número para mostrar. Si dos equipos sin conexión crearon pedidos con
+  /// el mismo número, el primero (por hora de creación) queda "20" y el
+  /// siguiente "20-2": así nunca se confunden, sin cambiar lo guardado.
+  String numeroDe(Pedido p) {
+    final iguales = pedidos.where((x) => x.numero == p.numero).toList();
+    if (iguales.length < 2) return '${p.numero}';
+    final inicio = DateTime.fromMillisecondsSinceEpoch(0);
+    iguales.sort((a, b) {
+      final c = (a.creado ?? inicio).compareTo(b.creado ?? inicio);
+      return c != 0 ? c : a.id.compareTo(b.id);
+    });
+    final i = iguales.indexWhere((x) => x.id == p.id);
+    return i <= 0 ? '${p.numero}' : '${p.numero}-${i + 1}';
+  }
+
   List<Pedido> pedidosDe(String fecha) =>
       vigentes.where((p) => p.fecha == fecha).toList()
         ..sort((a, b) => a.numero.compareTo(b.numero));
@@ -712,7 +727,13 @@ class Negocio {
       redondear(_repartoDe(p, const {}).values.fold(0.0, (s, v) => s + v));
 
   double saldoDe(Pedido p) {
-    if (p.anulado) return 0;
+    // Un anulado no se cobra, salvo que se le haya devuelto al cliente más
+    // de lo que pagó (por ejemplo, dos devoluciones sin conexión): eso sí
+    // lo debe.
+    if (p.anulado) {
+      final pagado = pagadoDe(p);
+      return pagado < 0 ? redondear(-pagado) : 0;
+    }
     final s = redondear(p.valor - pagadoDe(p));
     return s < 0 ? 0 : s;
   }
@@ -724,7 +745,8 @@ class Negocio {
   /// En un pedido anulado todo lo cobrado se devuelve (puede pasar si se
   /// cobró sin conexión mientras otro equipo lo anulaba).
   double excedenteDe(Pedido p) {
-    if (!p.anulado && p.valor <= 0) return 0;
+    // También en pedidos que quedaron en $0 (por ejemplo, corregidos):
+    // si tenían cobros, ese dinero es del cliente.
     final e = redondear(pagadoDe(p) - _valorEfectivo(p) - _consumidoDe(p));
     return e > 0 ? e : 0;
   }
@@ -734,19 +756,17 @@ class Negocio {
       pedidos.where((p) => excedenteDe(p) > 0).toList()
         ..sort((a, b) => a.fecha.compareTo(b.fecha));
 
-  /// Devuelve al cliente lo cobrado de más con un pago de ajuste negativo
-  /// (los cobros originales se conservan). El identificador sale de los
-  /// cobros que causaron el exceso: si dos equipos registran la misma
-  /// devolución sin conexión, escriben el mismo registro y no se duplica.
+  /// Registra que se le dio al cliente, en efectivo, lo que tenía a favor
+  /// (pago de ajuste negativo; los cobros originales se conservan). Cada
+  /// devolución es un registro propio: si dos repartidores la entregan sin
+  /// conexión, al sincronizar quedan las dos y el pedido muestra que el
+  /// cliente recibió de más, para que se arregle con él.
   void devolverExcedente(String por, Pedido p, FormaPago forma) {
     final e = excedenteDe(p);
     if (e <= 0) return;
-    final ids = pagosDe(p).map((x) => x.id).toList()..sort();
-    final id = 'dev-${p.id}-${_huella(ids.join('|'))}';
-    if (pagos.any((x) => x.id == id)) return;
     pagos.add(
       Pago(
-        id: id,
+        id: nuevoId(),
         pedidoId: p.id,
         monto: -e,
         forma: forma,
@@ -761,16 +781,6 @@ class Negocio {
       'devuelto',
     );
     p.sellarCambio(por);
-  }
-
-  /// Huella estable (FNV-1a de 32 bits) para identificadores deterministas.
-  static String _huella(String texto) {
-    var h = 0x811c9dc5;
-    for (final c in texto.codeUnits) {
-      h ^= c;
-      h = (h * 0x01000193) & 0xffffffff;
-    }
-    return h.toRadixString(36);
   }
 
   EstadoCobro estadoDe(Pedido p) {
@@ -791,7 +801,8 @@ class Negocio {
     FormaPago forma, {
     double vueltoPendiente = 0,
   }) {
-    _noAnulado(p);
+    // Un anulado solo se cobra si el cliente recibió de más al devolverle.
+    if (!(p.anulado && saldoDe(p) > 0)) _noAnulado(p);
     if (forma == FormaPago.saldoFavor) {
       throw ArgumentError('El saldo a favor se aplica con aplicarSaldoAFavor');
     }
@@ -914,12 +925,12 @@ class Negocio {
 
   /// Deudas de un cliente: pedidos ya entregados con saldo, del más antiguo al más nuevo.
   List<Pedido> pendientesDe(String clienteId, {String? excepto}) =>
-      vigentes
+      pedidos
           .where(
             (p) =>
                 p.clienteId == clienteId &&
                 p.id != excepto &&
-                p.entregado &&
+                (p.entregado || p.anulado) &&
                 saldoDe(p) > 0,
           )
           .toList()
@@ -945,8 +956,8 @@ class Negocio {
   /// cliente; primero quien lleva más días sin pagar.
   List<MapEntry<Cliente, List<Pedido>>> cobranza() {
     final porCliente = <String, List<Pedido>>{};
-    for (final p in vigentes) {
-      if (p.entregado && saldoDe(p) > 0) {
+    for (final p in pedidos) {
+      if ((p.entregado || p.anulado) && saldoDe(p) > 0) {
         porCliente.putIfAbsent(p.clienteId, () => []).add(p);
       }
     }

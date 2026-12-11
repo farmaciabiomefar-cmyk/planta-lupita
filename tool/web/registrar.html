@@ -94,6 +94,10 @@
       })
       .catch(recargar);
   };
+  // Pide al navegador no borrar los datos de la app aunque falte espacio.
+  if (navigator.storage && navigator.storage.persist) {
+    navigator.storage.persist().catch(function () {});
+  }
   // Guarda la app en el equipo para que abra sin internet.
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {

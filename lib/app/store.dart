@@ -3,7 +3,8 @@ import 'dart:convert';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/widgets.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import 'plataforma/almacen.dart';
 
 import '../data/modelos.dart';
 import '../data/negocio.dart';
@@ -19,9 +20,25 @@ class AppStore extends ChangeNotifier {
 
   static const _clave = 'planta_lupita_datos_v1';
 
-  final SharedPreferences _prefs;
+  final Almacen _prefs;
   Negocio negocio;
-  Usuario? actual;
+
+  /// Usuario con la sesión abierta y el rol con el que entró.
+  Usuario? get actual => _actual;
+  set actual(Usuario? u) {
+    _actual = u;
+    _rolAlEntrar = u?.rol;
+  }
+
+  Usuario? _actual;
+  Rol? _rolAlEntrar;
+
+  /// Si otro equipo desactivó al usuario o le cambió el rol, su sesión ya
+  /// no vale: se cierra y no puede registrar nada más.
+  bool get sesionValida {
+    final u = _actual;
+    return u != null && u.activo && u.rol == _rolAlEntrar;
+  }
 
   Sincronizador? _sync;
 
@@ -42,8 +59,8 @@ class AppStore extends ChangeNotifier {
   bool _modoLocalElegido = false;
 
   static Future<AppStore> cargar() async {
-    final prefs = await SharedPreferences.getInstance();
-    final texto = prefs.getString(_clave);
+    final prefs = await Almacen.abrir([_clave, _clavePendientes]);
+    final texto = prefs.leer(_clave);
     Negocio n;
     String? aviso;
     try {
@@ -52,15 +69,16 @@ class AppStore extends ChangeNotifier {
       // Nunca se pierden datos: se guarda una copia exacta de lo que no se
       // pudo leer antes de empezar con datos nuevos.
       final copia = '$_respaldo${DateTime.now().millisecondsSinceEpoch}';
-      await prefs.setString(copia, texto!);
+      prefs.escribir(copia, texto!);
       n = Negocio.inicial();
       aviso =
           'No se pudieron leer los datos guardados. Se guardó una copia de '
           'respaldo ($copia) para recuperarlos; avisa al dueño.';
     }
     final store = AppStore._(prefs, n)..avisoCarga = aviso;
+    prefs.alCambiar = store.notifyListeners;
     try {
-      final ps = prefs.getString(_clavePendientes);
+      final ps = prefs.leer(_clavePendientes);
       if (ps != null) {
         store.pendientes = Pendientes.fromJson(
           jsonDecode(ps) as Map<String, dynamic>,
@@ -168,8 +186,8 @@ class AppStore extends ChangeNotifier {
   Pendientes pendientes = Pendientes();
 
   void _guardarLocal() {
-    _prefs.setString(_clave, negocio.serializar());
-    _prefs.setString(_clavePendientes, jsonEncode(pendientes.toJson()));
+    _prefs.escribir(_clave, negocio.serializar());
+    _prefs.escribir(_clavePendientes, jsonEncode(pendientes.toJson()));
   }
 
   static const _respaldo = 'planta_lupita_respaldo_';
@@ -178,6 +196,9 @@ class AppStore extends ChangeNotifier {
   String? avisoCarga;
 
   String get uid => actual?.id ?? '';
+
+  /// Si no se pudo guardar en el equipo (por ejemplo, sin espacio).
+  String? get errorGuardado => _prefs.error;
 
   bool get esDueno =>
       actual?.rol == Rol.dueno || actual?.rol == Rol.mantenimiento;
@@ -219,7 +240,7 @@ class AppStore extends ChangeNotifier {
   void hacer(void Function(Negocio n) accion) {
     // Si otro equipo restableció el PIN, ninguna pantalla abierta puede
     // seguir registrando cambios hasta elegir uno nuevo.
-    if (debeCambiarPin) return;
+    if (debeCambiarPin || !sesionValida) return;
     _aplicar(accion);
   }
 

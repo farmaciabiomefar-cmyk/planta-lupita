@@ -200,4 +200,33 @@ void main() {
     expect(find.text('Entregar y dejar pendiente'), findsNothing);
     expect(find.text('Marcar como entregado'), findsNothing);
   });
+
+  testWidgets(
+    'Si desactivan al usuario desde otro equipo, se cierra su sesión',
+    (t) async {
+      SharedPreferences.setMockInitialValues({});
+      final store = await AppStore.cargar();
+      final n = store.negocio;
+      final d = n.usuarios.first.id;
+      final dist = _listo(
+        n.agregarUsuario(d, nombre: 'Dist', rol: Rol.distribuidor, pin: '1234'),
+      )!;
+      store.actual = dist;
+      await t.pumpWidget(
+        StoreScope(store: store, child: const PlantaLupitaApp()),
+      );
+      await t.pumpAndSettle();
+      expect(find.text('Pedidos y reparto'), findsOneWidget);
+      // Llega del servidor: desactivado.
+      final datos = dist.toJson()..['activo'] = false;
+      n.aplicarRemoto('usuarios', dist.id, datos);
+      final clientes = n.clientes.length;
+      store.hacer((x) => x.agregarCliente(dist.id, nombre: 'No debe entrar'));
+      expect(n.clientes.length, clientes, reason: 'no registra nada');
+      store.reintentarEnvio(); // avisa a las pantallas
+      await t.pumpAndSettle();
+      expect(store.actual, isNull);
+      expect(find.text('Entrar'), findsOneWidget);
+    },
+  );
 }

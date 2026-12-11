@@ -101,7 +101,7 @@ class _CobranzaPageState extends State<CobranzaPage> {
                   '${n.nombreCliente(p.clienteId)} · ${dinero(n.excedenteDe(p))}',
                 ),
                 subtitle: Text(
-                  'Entrega #${p.numero} del ${fechaCorta(p.fecha)} · '
+                  'Entrega #${n.numeroDe(p)} del ${fechaCorta(p.fecha)} · '
                   '${n.nombreUsuario(p.entregadoPor ?? p.repartidorId)} · '
                   'se descuenta en su próxima entrega',
                 ),
@@ -165,7 +165,7 @@ class _Deudor extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Text(
-                  '• Pedido #${p.numero} · entregado '
+                  '• Pedido #${n.numeroDe(p)} · entregado '
                   '${p.entregadoEn == null ? fechaCorta(p.fecha) : '${fechaCorta(fechaDe(p.entregadoEn!))} ${hora(p.entregadoEn!)}'}'
                   ' (${_hace(n.diasSinPagar(p))}) · ${p.pollos} pollos · '
                   'valor ${dinero(p.valor)} · abonado ${dinero(n.pagadoDe(p))} · '
@@ -233,7 +233,7 @@ String mensajeCobro(Negocio n, Cliente c, List<Pedido> pedidos) {
   );
   for (final p in pedidos) {
     b.writeln(
-      '- Pedido #${p.numero} del ${fechaCorta(p.fecha)}: '
+      '- Pedido #${n.numeroDe(p)} del ${fechaCorta(p.fecha)}: '
       '${p.pollos} pollos, ${dinero(p.valor)}, debe ${dinero(n.saldoDe(p))}',
     );
   }

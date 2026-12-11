@@ -21,7 +21,7 @@ class EtiquetaPage extends StatelessWidget {
     final a = n.ajustes;
     const negro = TextStyle(color: Colors.black);
     return Scaffold(
-      appBar: AppBar(title: Text('Etiqueta · pedido #${p.numero}')),
+      appBar: AppBar(title: Text('Etiqueta · pedido #${n.numeroDe(p)}')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -79,7 +79,7 @@ class EtiquetaPage extends StatelessWidget {
                                 ),
                               if (a.campo('fechaNumero'))
                                 Text(
-                                  '${fechaCorta(p.fecha)} · Pedido #${p.numero}',
+                                  '${fechaCorta(p.fecha)} · Pedido #${n.numeroDe(p)}',
                                 ),
                             ],
                           ),
