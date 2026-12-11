@@ -514,5 +514,33 @@ void main() {
     // El siguiente pedido ya no repite.
     expect(uno.crearPedido(d, clienteId: c.id, pollos: 1).numero, 2);
   });
-}
 
+  test('Pedido corregido a cero con cobros: el dinero queda a favor', () {
+    final n = Negocio.inicial();
+    final d = n.usuarios.first.id;
+    final m = n.agregarUsuario(
+      d,
+      nombre: 'M',
+      rol: Rol.mantenimiento,
+      pin: '1234',
+    );
+    final c = n.agregarCliente(d, nombre: 'Lupe');
+    final p = n.crearPedido(d, clienteId: c.id, pollos: 1);
+    n.repartir(d, p, pollos: 1, librasPollo: 4, librasMenudencia: 0);
+    n.registrarPago(d, p, 6, FormaPago.efectivo);
+    n.corregirPedido(
+      m.id,
+      p,
+      pollos: 1,
+      librasPollo: 0,
+      librasMenudencia: 0,
+      precioPollo: 1.5,
+      precioMenudencia: 1.5,
+      motivo: 'no se entregó',
+    );
+    expect(p.valor, 0);
+    expect(n.excedenteDe(p), 6);
+    expect(n.saldoAFavorDe(c.id), 6);
+    expect(n.pedidosConExcedente(), [p]);
+  });
+}

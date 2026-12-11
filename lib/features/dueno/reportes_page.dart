@@ -21,6 +21,10 @@ class _ReportesPageState extends State<ReportesPage> {
   @override
   Widget build(BuildContext context) {
     final n = StoreScope.of(context).negocio;
+    // Cobrar o devolver es del repartidor, el dueño y mantenimiento; la
+    // administradora solo consulta.
+    final rol = StoreScope.of(context).actual?.rol;
+    final puedeCobrar = rol == Rol.dueno || rol == Rol.mantenimiento;
     final ahora = DateTime.now();
     final hasta = fechaDe(ahora);
     final desde = switch (_periodo) {
@@ -127,11 +131,13 @@ class _ReportesPageState extends State<ReportesPage> {
             ),
             for (final p in n.pedidosConExcedente())
               ListTile(
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => EntregaPage(pedidoId: p.id),
-                  ),
-                ),
+                onTap: puedeCobrar
+                    ? () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => EntregaPage(pedidoId: p.id),
+                        ),
+                      )
+                    : null,
                 title: Text(
                   '${n.nombreCliente(p.clienteId)} · pedido #${n.numeroDe(p)}',
                 ),
@@ -155,11 +161,13 @@ class _ReportesPageState extends State<ReportesPage> {
                 for (final p in n.pendientesDe(e.key.id))
                   ListTile(
                     dense: true,
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => EntregaPage(pedidoId: p.id),
-                      ),
-                    ),
+                    onTap: puedeCobrar
+                        ? () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => EntregaPage(pedidoId: p.id),
+                            ),
+                          )
+                        : null,
                     title: Text(
                       'Pedido #${n.numeroDe(p)} · ${fechaCorta(p.fecha)}',
                     ),

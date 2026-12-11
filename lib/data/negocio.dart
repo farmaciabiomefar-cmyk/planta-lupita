@@ -739,7 +739,8 @@ class Negocio {
   /// En un pedido anulado todo lo cobrado se devuelve (puede pasar si se
   /// cobró sin conexión mientras otro equipo lo anulaba).
   double excedenteDe(Pedido p) {
-    if (!p.anulado && p.valor <= 0) return 0;
+    // También en pedidos que quedaron en $0 (por ejemplo, corregidos):
+    // si tenían cobros, ese dinero es del cliente.
     final e = redondear(pagadoDe(p) - _valorEfectivo(p) - _consumidoDe(p));
     return e > 0 ? e : 0;
   }
@@ -749,19 +750,17 @@ class Negocio {
       pedidos.where((p) => excedenteDe(p) > 0).toList()
         ..sort((a, b) => a.fecha.compareTo(b.fecha));
 
-  /// Devuelve al cliente lo cobrado de más con un pago de ajuste negativo
-  /// (los cobros originales se conservan). El identificador sale de los
-  /// cobros que causaron el exceso: si dos equipos registran la misma
-  /// devolución sin conexión, escriben el mismo registro y no se duplica.
+  /// Registra que se le dio al cliente, en efectivo, lo que tenía a favor
+  /// (pago de ajuste negativo; los cobros originales se conservan). Cada
+  /// devolución es un registro propio: si dos repartidores la entregan sin
+  /// conexión, al sincronizar quedan las dos y el pedido muestra que el
+  /// cliente recibió de más, para que se arregle con él.
   void devolverExcedente(String por, Pedido p, FormaPago forma) {
     final e = excedenteDe(p);
     if (e <= 0) return;
-    final ids = pagosDe(p).map((x) => x.id).toList()..sort();
-    final id = 'dev-${p.id}-${_huella(ids.join('|'))}';
-    if (pagos.any((x) => x.id == id)) return;
     pagos.add(
       Pago(
-        id: id,
+        id: nuevoId(),
         pedidoId: p.id,
         monto: -e,
         forma: forma,
@@ -776,16 +775,6 @@ class Negocio {
       'devuelto',
     );
     p.sellarCambio(por);
-  }
-
-  /// Huella estable (FNV-1a de 32 bits) para identificadores deterministas.
-  static String _huella(String texto) {
-    var h = 0x811c9dc5;
-    for (final c in texto.codeUnits) {
-      h ^= c;
-      h = (h * 0x01000193) & 0xffffffff;
-    }
-    return h.toRadixString(36);
   }
 
   EstadoCobro estadoDe(Pedido p) {

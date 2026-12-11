@@ -21,7 +21,23 @@ class AppStore extends ChangeNotifier {
 
   final SharedPreferences _prefs;
   Negocio negocio;
-  Usuario? actual;
+
+  /// Usuario con la sesión abierta y el rol con el que entró.
+  Usuario? get actual => _actual;
+  set actual(Usuario? u) {
+    _actual = u;
+    _rolAlEntrar = u?.rol;
+  }
+
+  Usuario? _actual;
+  Rol? _rolAlEntrar;
+
+  /// Si otro equipo desactivó al usuario o le cambió el rol, su sesión ya
+  /// no vale: se cierra y no puede registrar nada más.
+  bool get sesionValida {
+    final u = _actual;
+    return u != null && u.activo && u.rol == _rolAlEntrar;
+  }
 
   Sincronizador? _sync;
 
@@ -219,7 +235,7 @@ class AppStore extends ChangeNotifier {
   void hacer(void Function(Negocio n) accion) {
     // Si otro equipo restableció el PIN, ninguna pantalla abierta puede
     // seguir registrando cambios hasta elegir uno nuevo.
-    if (debeCambiarPin) return;
+    if (debeCambiarPin || !sesionValida) return;
     _aplicar(accion);
   }
 

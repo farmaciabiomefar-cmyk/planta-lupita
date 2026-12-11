@@ -229,4 +229,30 @@ void main() {
     expect(n.excedenteDe(a), 40);
     expect(reloj.elapsedMilliseconds, lessThan(2000));
   });
+
+  test(
+    'Dos devoluciones reales del mismo vuelto en dos equipos se conservan',
+    () {
+      final n = Negocio.inicial();
+      final d = n.usuarios.first.id;
+      final c = n.agregarCliente(d, nombre: 'Lupe');
+      final p = n.crearPedido(d, clienteId: c.id, pollos: 1);
+      n.repartir(d, p, pollos: 1, librasPollo: 4, librasMenudencia: 0);
+      n.registrarPago(d, p, 11, FormaPago.efectivo, vueltoPendiente: 5);
+      final uno = Negocio.desdeJson(n.serializar());
+      final dos = Negocio.desdeJson(n.serializar());
+      uno.devolverExcedente(d, uno.pedido(p.id)!, FormaPago.efectivo);
+      dos.devolverExcedente(d, dos.pedido(p.id)!, FormaPago.efectivo);
+      for (final x in dos.pagos) {
+        if (!uno.pagos.any((y) => y.id == x.id)) {
+          uno.pagos.add(Pago.fromJson(x.toJson()));
+        }
+      }
+      final f = hoy();
+      // Salieron 10 de la caja: el efectivo lo refleja y el cliente queda
+      // debiendo los 5 que recibió de más.
+      expect(uno.ventas(desde: f, hasta: f).cobradoEfectivo, 1);
+      expect(uno.saldoDe(uno.pedido(p.id)!), 5);
+    },
+  );
 }

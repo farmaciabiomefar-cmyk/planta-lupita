@@ -41,7 +41,13 @@ class _Raiz extends StatelessWidget {
     final store = StoreScope.of(context);
     if (store.debeConectarse) return const ConectarPage();
     final u = store.actual;
-    if (u == null || store.debeCambiarPin) {
+    if (u != null && !store.sesionValida) {
+      // Desactivado o con otro rol desde otro equipo: se cierra la sesión.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (store.actual == u && !store.sesionValida) store.salir();
+      });
+    }
+    if (u == null || !store.sesionValida || store.debeCambiarPin) {
       // Cierra pantallas y diálogos abiertos encima (p. ej. Entregas) para
       // que nadie siga trabajando sin sesión o sin su PIN propio.
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -49,7 +55,9 @@ class _Raiz extends StatelessWidget {
           Navigator.of(context).popUntil((r) => r.isFirst);
         }
       });
-      return u == null ? const LoginPage() : const CambiarPinPage();
+      return u == null || !store.sesionValida
+          ? const LoginPage()
+          : const CambiarPinPage();
     }
     return const InicioPage();
   }
