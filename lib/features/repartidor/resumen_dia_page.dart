@@ -53,18 +53,32 @@ class _ResumenDiaPageState extends State<ResumenDiaPage> {
     final quien = esRepartidor ? store.uid : _repartidor;
     final (desde, hasta) = _rango();
     final v = n.ventas(desde: desde, hasta: hasta, repartidorId: quien);
-    final pedidos =
-        n.vigentes
-            .where(
-              (p) =>
-                  p.fecha.compareTo(desde) >= 0 &&
-                  p.fecha.compareTo(hasta) <= 0 &&
-                  (quien == null || p.repartidorId == quien),
-            )
-            .toList()
-          ..sort((a, b) => b.numero.compareTo(a.numero));
-    final entregados = pedidos.where((p) => p.entregado).toList();
-    final sinEntregar = pedidos.length - entregados.length;
+    bool enRango(String f) =>
+        f.compareTo(desde) >= 0 && f.compareTo(hasta) <= 0;
+    // Las entregas hechas se cuentan por la fecha REAL de entrega (un pedido
+    // de ayer entregado hoy cuenta hoy); las pendientes, por su fecha.
+    final entregados = n.vigentes
+        .where(
+          (p) =>
+              p.entregado &&
+              p.entregadoEn != null &&
+              enRango(fechaDe(p.entregadoEn!)) &&
+              (quien == null ||
+                  p.entregadoPor == quien ||
+                  (p.entregadoPor == null && p.repartidorId == quien)),
+        )
+        .toList();
+    final porEntregar = n.vigentes
+        .where(
+          (p) =>
+              !p.entregado &&
+              enRango(p.fecha) &&
+              (quien == null || p.repartidorId == quien),
+        )
+        .toList();
+    final sinEntregar = porEntregar.length;
+    final pedidos = [...entregados, ...porEntregar]
+      ..sort((a, b) => b.numero.compareTo(a.numero));
     final conAbono = entregados.where(
       (p) => n.estadoDe(p) == EstadoCobro.abono,
     );

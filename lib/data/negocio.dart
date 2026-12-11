@@ -652,8 +652,56 @@ class Negocio {
   List<Pago> pagosDe(Pedido p) =>
       pagos.where((x) => x.pedidoId == p.id).toList();
 
-  double pagadoDe(Pedido p) =>
-      redondear(pagosDe(p).fold(0.0, (s, x) => s + x.monto));
+  /// Lo pagado en un pedido: dinero (efectivo, transferencia, devoluciones)
+  /// más el saldo a favor que de verdad le alcanzó (ver [_validoDe]).
+  double pagadoDe(Pedido p) => _pagado(p, const {});
+
+  double _pagado(Pedido p, Set<String> visitados) {
+    if (visitados.contains(p.id)) return 0;
+    final v = {...visitados, p.id};
+    var t = 0.0;
+    for (final x in pagos) {
+      if (x.pedidoId != p.id) continue;
+      t += x.forma == FormaPago.saldoFavor ? _validoDe(x, v) : x.monto;
+    }
+    return redondear(t);
+  }
+
+  double _valorEfectivo(Pedido p) => p.anulado ? 0 : p.valor;
+
+  /// Usos del saldo a favor que salió de [origen], en orden.
+  List<Pago> _consumosDe(Pedido origen) =>
+      pagos
+          .where(
+            (x) =>
+                x.forma == FormaPago.saldoFavor &&
+                x.origenId == origen.id &&
+                x.monto > 0,
+          )
+          .toList()
+        ..sort((a, b) {
+          final c = a.creado.compareTo(b.creado);
+          return c != 0 ? c : a.id.compareTo(b.id);
+        });
+
+  /// Cuánto de un pago con saldo a favor vale de verdad. Si dos equipos sin
+  /// conexión usaron el mismo saldo, al sincronizar el primero (por hora)
+  /// vale completo y el siguiente solo hasta donde alcanzaba: lo que no
+  /// alcanzó queda como deuda en ESE pedido, nunca en el pedido de origen.
+  double _validoDe(Pago x, Set<String> visitados) {
+    final origen = x.origenId == null ? null : pedido(x.origenId!);
+    if (origen == null) return 0;
+    var disponible = _pagado(origen, visitados) - _valorEfectivo(origen);
+    for (final c in _consumosDe(origen)) {
+      if (c.id == x.id) break;
+      disponible -= _validoDe(c, visitados);
+    }
+    final v = x.monto < disponible ? x.monto : disponible;
+    return v > 0 ? redondear(v) : 0;
+  }
+
+  double _consumidoDe(Pedido p) =>
+      redondear(_consumosDe(p).fold(0.0, (s, c) => s + _validoDe(c, const {})));
 
   double saldoDe(Pedido p) {
     if (p.anulado) return 0;
@@ -668,12 +716,9 @@ class Negocio {
   /// En un pedido anulado todo lo cobrado se devuelve (puede pasar si se
   /// cobró sin conexión mientras otro equipo lo anulaba).
   double excedenteDe(Pedido p) {
-    if (p.anulado) {
-      final cobrado = redondear(pagadoDe(p));
-      return cobrado > 0 ? cobrado : 0;
-    }
-    final e = redondear(pagadoDe(p) - p.valor);
-    return e > 0 && p.valor > 0 ? e : 0;
+    if (!p.anulado && p.valor <= 0) return 0;
+    final e = redondear(pagadoDe(p) - _valorEfectivo(p) - _consumidoDe(p));
+    return e > 0 ? e : 0;
   }
 
   /// Pedidos con cobros de más.
@@ -818,19 +863,22 @@ class Negocio {
       final e = excedenteDe(o);
       final t = redondear(e < falta ? e : falta);
       if (t <= 0) continue;
-      for (final (pedido, monto) in [(o, -t), (destino, t)]) {
-        pagos.add(
-          Pago(
-            id: nuevoId(),
-            pedidoId: pedido.id,
-            monto: monto,
-            forma: FormaPago.saldoFavor,
-            usuarioId: por,
-            fecha: hoy(),
-          ),
-        );
-        pedido.sellarCambio(por);
-      }
+      // Un solo registro en el pedido que se paga, con el pedido de origen:
+      // así, si otro equipo usó el mismo saldo sin conexión, al sincronizar
+      // no se gasta dos veces (ver _validoDe).
+      pagos.add(
+        Pago(
+          id: nuevoId(),
+          pedidoId: destino.id,
+          monto: t,
+          forma: FormaPago.saldoFavor,
+          usuarioId: por,
+          fecha: hoy(),
+          origenId: o.id,
+        ),
+      );
+      destino.sellarCambio(por);
+      o.sellarCambio(por);
       _anotar(
         por,
         'Saldo a favor de ${nombreCliente(destino.clienteId)} usado: '
@@ -949,7 +997,7 @@ class Negocio {
         case FormaPago.transferencia:
           r.cobradoTransferencia += x.monto;
         case FormaPago.saldoFavor:
-          if (x.monto > 0) r.saldoFavorUsado += x.monto;
+          r.saldoFavorUsado += _validoDe(x, const {});
       }
     }
     r

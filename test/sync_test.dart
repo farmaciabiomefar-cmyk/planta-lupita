@@ -170,4 +170,45 @@ void main() {
     expect(doc['ultimoCambio'], endsWith('|$d'));
     expect(doc.containsKey('modificadoPor'), isFalse);
   });
+
+  test(
+    'Saldo a favor usado en dos equipos sin conexión no se gasta dos veces',
+    () {
+      final n = Negocio.inicial();
+      final d = n.usuarios.first.id;
+      final c = n.agregarCliente(d, nombre: 'Lupe');
+      Pedido entregado(double libras) {
+        final p = n.crearPedido(d, clienteId: c.id, pollos: 1);
+        n.repartir(d, p, pollos: 1, librasPollo: libras, librasMenudencia: 0);
+        n.marcarEntregado(d, p);
+        return p;
+      }
+
+      final a = entregado(4); // vale 6, paga 11 y quedan 5 a favor
+      n.registrarPago(d, a, 11, FormaPago.efectivo, vueltoPendiente: 5);
+      final b = entregado(4); // vale 6
+      final cc = entregado(4); // vale 6
+      expect(n.saldoAFavorDe(c.id), 5);
+      final uno = Negocio.desdeJson(n.serializar());
+      final dos = Negocio.desdeJson(n.serializar());
+      expect(uno.aplicarSaldoAFavor(d, uno.pedido(b.id)!), 5);
+      expect(dos.aplicarSaldoAFavor(d, dos.pedido(cc.id)!), 5);
+      // Se sincronizan los cobros de los dos equipos.
+      for (final x in dos.pagos) {
+        if (!uno.pagos.any((y) => y.id == x.id)) {
+          uno.pagos.add(Pago.fromJson(x.toJson()));
+        }
+      }
+      final a1 = uno.pedido(a.id)!;
+      expect(uno.saldoDe(a1), 0, reason: 'la entrega pagada sigue pagada');
+      expect(uno.excedenteDe(a1), 0);
+      expect(uno.saldoAFavorDe(c.id), 0);
+      // Solo existían 5 a favor: entre las dos entregas deben 6 + 6 - 5.
+      expect(
+        uno.saldoDe(uno.pedido(b.id)!) + uno.saldoDe(uno.pedido(cc.id)!),
+        7,
+      );
+      expect(uno.deudaDe(c.id), 7);
+    },
+  );
 }

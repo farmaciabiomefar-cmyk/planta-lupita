@@ -528,6 +528,7 @@ class Pago {
     required this.forma,
     required this.usuarioId,
     required this.fecha,
+    this.origenId,
     DateTime? creado,
   }) : creado = creado ?? DateTime.now();
 
@@ -535,6 +536,9 @@ class Pago {
   final String pedidoId;
   final double monto;
   final FormaPago forma;
+
+  /// Pago con saldo a favor: pedido de donde sale ese saldo.
+  final String? origenId;
   final String usuarioId;
   final String fecha;
   final DateTime creado;
@@ -546,6 +550,7 @@ class Pago {
     'forma': forma.name,
     'usuarioId': usuarioId,
     'fecha': fecha,
+    'origenId': origenId,
     'creado': creado.toIso8601String(),
   };
 
@@ -556,6 +561,7 @@ class Pago {
     forma: _enum(FormaPago.values, j['forma'], FormaPago.efectivo),
     usuarioId: j['usuarioId'] as String? ?? '',
     fecha: j['fecha'] as String,
+    origenId: j['origenId'] as String?,
     creado: DateTime.tryParse(j['creado'] as String? ?? ''),
   );
 }
