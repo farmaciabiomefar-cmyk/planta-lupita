@@ -92,7 +92,11 @@ class _EntregaPageState extends State<EntregaPage> {
     final aplicado = monto > saldo ? saldo : monto;
     final cambio = vuelto(monto, saldo);
     var pendienteVuelto = 0.0;
-    if (cambio > 0 && _sinVuelto) {
+    if (cambio > 0 && _forma == FormaPago.transferencia) {
+      // Con transferencia no se da vuelto en efectivo: lo transferido de
+      // más queda a favor del cliente.
+      pendienteVuelto = cambio;
+    } else if (cambio > 0 && _sinVuelto) {
       final dado = leerOpcional(_vueltoDado.text) ?? -1;
       if (dado < 0 || dado > cambio) {
         aviso(
@@ -110,12 +114,17 @@ class _EntregaPageState extends State<EntregaPage> {
     texto.write(
       'Cobrar ${dinero(aplicado)} en ${_forma.nombre.toLowerCase()}.',
     );
-    if (cambio > 0) {
+    if (cambio > 0 && redondear(cambio - pendienteVuelto) > 0) {
       texto.write(
         '\nVuelto para el cliente: ${dinero(redondear(cambio - pendienteVuelto))}',
       );
     }
-    if (pendienteVuelto > 0) {
+    if (pendienteVuelto > 0 && _forma == FormaPago.transferencia) {
+      texto.write(
+        '\nLo transferido de más (${dinero(pendienteVuelto)}) queda a favor '
+        'del cliente para su próxima entrega.',
+      );
+    } else if (pendienteVuelto > 0) {
       texto.write(
         '\nVuelto pendiente: ${dinero(pendienteVuelto)} queda a favor del '
         'cliente para su próxima entrega.',
@@ -186,7 +195,9 @@ class _EntregaPageState extends State<EntregaPage> {
       return;
     }
     if (!mounted) return;
-    store.hacer((n) => n.devolverExcedente(store.uid, p, FormaPago.efectivo));
+    store.hacer(
+      (n) => n.devolverExcedente(store.uid, p, FormaPago.efectivo, monto: e),
+    );
     aviso(context, 'Vuelto entregado');
   }
 
@@ -394,7 +405,9 @@ class _EntregaPageState extends State<EntregaPage> {
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
                   child: Text(
-                    cambio >= 0
+                    cambio > 0 && _forma == FormaPago.transferencia
+                        ? 'De más: ${dinero(cambio)} (queda a favor del cliente)'
+                        : cambio >= 0
                         ? 'Vuelto: ${dinero(cambio)}'
                         : 'Abono: queda debiendo ${dinero(-cambio)}',
                     style: t.titleLarge?.copyWith(
@@ -402,7 +415,7 @@ class _EntregaPageState extends State<EntregaPage> {
                     ),
                   ),
                 ),
-              if (cambio > 0 && monto > 0) ...[
+              if (cambio > 0 && monto > 0 && _forma == FormaPago.efectivo) ...[
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('No tengo todo el vuelto'),

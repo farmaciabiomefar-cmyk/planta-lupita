@@ -543,4 +543,45 @@ void main() {
     expect(n.saldoAFavorDe(c.id), 6);
     expect(n.pedidosConExcedente(), [p]);
   });
+
+  test('Devolución con el monto confirmado aunque el saldo cambie', () {
+    final n = Negocio.inicial();
+    final d = n.usuarios.first.id;
+    final c = n.agregarCliente(d, nombre: 'Lupe');
+    final a = n.crearPedido(d, clienteId: c.id, pollos: 1);
+    n.repartir(d, a, pollos: 1, librasPollo: 4, librasMenudencia: 0);
+    n.registrarPago(d, a, 11, FormaPago.efectivo, vueltoPendiente: 5);
+    // Otro equipo usó 3 de los 5 a favor en otro pedido; aquí el repartidor
+    // entregó los 5 en efectivo.
+    final b = n.crearPedido(d, clienteId: c.id, pollos: 1);
+    n.repartir(d, b, pollos: 1, librasPollo: 2, librasMenudencia: 0);
+    expect(n.aplicarSaldoAFavor(d, b), 3);
+    n.devolverExcedente(d, a, FormaPago.efectivo, monto: 5);
+    final f = hoy();
+    expect(
+      n.ventas(desde: f, hasta: f).cobradoEfectivo,
+      6,
+      reason: '11 − 5',
+    );
+    expect(n.saldoDe(a), 0);
+    // El saldo a favor ya se entregó en efectivo: el otro pedido se cobra.
+    expect(n.saldoDe(b), 3);
+  });
+
+  test(
+    'Transferencia de más: queda a favor del cliente, sin vuelto en efectivo',
+    () {
+      final n = Negocio.inicial();
+      final d = n.usuarios.first.id;
+      final c = n.agregarCliente(d, nombre: 'Lupe');
+      final p = n.crearPedido(d, clienteId: c.id, pollos: 1);
+      n.repartir(d, p, pollos: 1, librasPollo: 10, librasMenudencia: 0);
+      n.registrarPago(d, p, 20, FormaPago.transferencia, vueltoPendiente: 5);
+      final f = hoy();
+      final v = n.ventas(desde: f, hasta: f);
+      expect(v.cobradoTransferencia, 20);
+      expect(v.cobradoEfectivo, 0);
+      expect(n.saldoAFavorDe(c.id), 5);
+    },
+  );
 }

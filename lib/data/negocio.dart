@@ -761,8 +761,17 @@ class Negocio {
   /// devolución es un registro propio: si dos repartidores la entregan sin
   /// conexión, al sincronizar quedan las dos y el pedido muestra que el
   /// cliente recibió de más, para que se arregle con él.
-  void devolverExcedente(String por, Pedido p, FormaPago forma) {
-    final e = excedenteDe(p);
+  ///
+  /// [monto] es lo que el repartidor confirmó haber entregado; se registra
+  /// tal cual aunque mientras tanto otro equipo haya usado parte de ese
+  /// saldo (si fue de más, el pedido mostrará la diferencia como deuda).
+  void devolverExcedente(
+    String por,
+    Pedido p,
+    FormaPago forma, {
+    double? monto,
+  }) {
+    final e = monto == null ? excedenteDe(p) : redondear(monto);
     if (e <= 0) return;
     pagos.add(
       Pago(
