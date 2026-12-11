@@ -18,6 +18,7 @@ import '../dueno/reportes_page.dart';
 import '../dueno/usuarios_page.dart';
 import '../mantenimiento/mantenimiento_page.dart';
 import '../repartidor/entregas_page.dart';
+import '../respaldo/respaldo_page.dart';
 import '../repartidor/resumen_dia_page.dart';
 import '../repartidor/venta_ruta_page.dart';
 
@@ -102,6 +103,12 @@ final _historial = _Modulo(
   () => const HistorialPage(),
 );
 
+final _respaldo = _Modulo(
+  'Respaldo sin señal',
+  Icons.sms,
+  () => const RespaldoPage(),
+);
+
 final _mantenimiento = _Modulo(
   'Mantenimiento',
   Icons.build,
@@ -126,6 +133,7 @@ List<_Modulo> _modulosDe(Rol rol) => switch (rol) {
     _precios,
     _ajustes,
     _historial,
+    _respaldo,
   ],
   Rol.administradora => [
     _vivos,
@@ -135,10 +143,11 @@ List<_Modulo> _modulosDe(Rol rol) => switch (rol) {
     _clientes,
     _proveedores,
     _reportes,
+    _respaldo,
   ],
-  Rol.cargador => [_carga],
-  Rol.distribuidor => [_pedidos, _resumen, _sobrantes, _clientes],
-  Rol.repartidor => [_entregas, _ventaRuta, _resumen],
+  Rol.cargador => [_carga, _respaldo],
+  Rol.distribuidor => [_pedidos, _resumen, _sobrantes, _clientes, _respaldo],
+  Rol.repartidor => [_entregas, _ventaRuta, _resumen, _respaldo],
 };
 
 class InicioPage extends StatelessWidget {

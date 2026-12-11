@@ -408,7 +408,9 @@ class Negocio {
           .map((e) => e.value)
           .join(', ');
       return 'planta: ${a.nombrePlanta}; impresora: '
-          '${a.impresoraModelo.isEmpty ? '—' : a.impresoraModelo}; etiqueta: $activos';
+          '${a.impresoraModelo.isEmpty ? '—' : a.impresoraModelo}; '
+          'respaldo SMS: ${a.telefonoRespaldo.isEmpty ? '—' : a.telefonoRespaldo}; '
+          'etiqueta: $activos';
     }
 
     _anotar(por, 'Ajustes', resumen(ajustes), resumen(nuevos));
@@ -1254,6 +1256,55 @@ class Negocio {
         if (id == 'precios') precios = Precios.fromJson(j);
         if (id == 'ajustes') ajustes = Ajustes.fromJson(j);
     }
+  }
+
+  /// Aplica el respaldo por SMS de otro equipo (ver respaldo.dart): los
+  /// mismos campos que ese equipo no alcanzó a enviar. Devuelve cuántos
+  /// registros se aplicaron; los que no se pueden leer se saltan.
+  /// Si el equipo original reaparece y envía lo suyo, son los mismos
+  /// valores: no se duplica nada (los registros conservan su id).
+  int recuperarRespaldo(
+    String por,
+    String deQuien,
+    Map<String, Map<String, Object?>> docs,
+  ) {
+    var aplicados = 0;
+    final saltados = <String>[];
+    // Primero lo que otros registros usan: clientes antes que pedidos,
+    // pedidos antes que pagos.
+    const orden = [
+      'clientes',
+      'proveedores',
+      'movimientos',
+      'pedidos',
+      'pagos',
+    ];
+    final claves = docs.keys.toList()
+      ..sort(
+        (a, b) => orden
+            .indexOf(a.split('/').first)
+            .compareTo(orden.indexOf(b.split('/').first)),
+      );
+    for (final clave in claves) {
+      final p = clave.split('/');
+      if (p.length != 2 || !orden.contains(p[0])) {
+        saltados.add(clave);
+        continue;
+      }
+      final unido = <String, dynamic>{...?documento(clave), ...docs[clave]!};
+      try {
+        aplicarRemoto(p[0], p[1], unido);
+        aplicados++;
+      } catch (_) {
+        saltados.add(clave);
+      }
+    }
+    _anotar(
+      por,
+      'Respaldo SMS recuperado de $deQuien: $aplicados registros'
+      '${saltados.isEmpty ? '' : ', ${saltados.length} no se pudieron leer'}',
+    );
+    return aplicados;
   }
 
   /// Un documento por su clave "coleccion/id" (null si no existe).

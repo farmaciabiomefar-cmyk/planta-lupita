@@ -19,6 +19,17 @@ class Pendientes {
   /// recibió todo. Así cada equipo baja solo lo que cambió desde entonces.
   final Map<String, int> marcas = {};
 
+  /// Desde cuándo (milisegundos) hay cambios sin enviar. Se reinicia cada
+  /// vez que todo quedó enviado y vuelve a aparecer un cambio.
+  int? _desde;
+  DateTime? get sinEnviarDesde => campos.isEmpty || _desde == null
+      ? null
+      : DateTime.fromMillisecondsSinceEpoch(_desde!);
+
+  void _empieza() {
+    if (campos.isEmpty) _desde = DateTime.now().millisecondsSinceEpoch;
+  }
+
   bool get vacio => campos.isEmpty;
   int get cantidad => campos.length;
 
@@ -30,6 +41,7 @@ class Pendientes {
     Map<String, Map<String, Object?>> antes,
     Map<String, Map<String, Object?>> despues,
   ) {
+    _empieza();
     despues.forEach((clave, doc) {
       final previo = antes[clave];
       if (previo == null) {
@@ -44,8 +56,10 @@ class Pendientes {
     });
   }
 
-  void marcarCompleto(String clave) =>
-      campos.putIfAbsent(clave, () => {}).add(todoElDocumento);
+  void marcarCompleto(String clave) {
+    _empieza();
+    campos.putIfAbsent(clave, () => {}).add(todoElDocumento);
+  }
 
   /// Lo que hay que enviar de un documento: el documento completo si es
   /// nuevo, o solo los campos cambiados (se escriben con merge).
@@ -95,6 +109,7 @@ class Pendientes {
   Map<String, Object?> toJson() => {
     'yaSincronizo': yaSincronizo,
     'marcas': marcas,
+    if (_desde != null) 'desde': _desde,
     'campos': {for (final e in campos.entries) e.key: e.value.toList()},
   };
 
@@ -104,6 +119,8 @@ class Pendientes {
     m.forEach((k, v) {
       if (v is num) p.marcas[k as String] = v.toInt();
     });
+    final desde = j['desde'];
+    if (desde is num) p._desde = desde.toInt();
     final c = (j['campos'] as Map?) ?? const {};
     c.forEach((k, v) {
       p.campos[k as String] = {...(v as List).cast<String>()};

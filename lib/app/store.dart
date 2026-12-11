@@ -9,6 +9,7 @@ import 'plataforma/almacen.dart';
 import '../data/modelos.dart';
 import '../data/negocio.dart';
 import '../data/pendientes.dart';
+import '../data/respaldo.dart';
 import 'firebase_config.dart';
 import 'sync.dart';
 
@@ -47,6 +48,29 @@ class AppStore extends ChangeNotifier {
 
   /// Cambios guardados en este equipo que aún no se enviaron al servidor.
   int get porEnviar => _sync?.porEnviar ?? 0;
+
+  /// Desde cuándo hay cambios sin enviar (null si todo está enviado o el
+  /// equipo trabaja sin servidor).
+  DateTime? get sinEnviarDesde =>
+      _sync == null ? null : pendientes.sinEnviarDesde;
+
+  /// Texto del SMS de respaldo con lo que falta enviar (null si nada).
+  String? textoRespaldo() => crearRespaldo(
+    negocio,
+    pendientes,
+    quien: actual?.nombre ?? 'Equipo sin sesión',
+  );
+
+  /// Aplica el respaldo pegado. Devuelve cuántos registros se aplicaron.
+  /// Lanza [FormatException] si el código está dañado o no hay permiso.
+  int recuperarRespaldo(Respaldo r) {
+    if (!puedeRecuperarRespaldo(actual) || !sesionValida) {
+      throw const FormatException('Tu usuario no puede recuperar respaldos.');
+    }
+    var n = 0;
+    hacer((neg) => n = neg.recuperarRespaldo(uid, r.quien, r.docs));
+    return n;
+  }
 
   /// Verdadero si este equipo sincroniza con los demás.
   bool get servidorConfigurado => _sync != null;

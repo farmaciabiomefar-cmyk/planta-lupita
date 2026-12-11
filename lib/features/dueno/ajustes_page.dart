@@ -14,6 +14,7 @@ class AjustesPage extends StatefulWidget {
 class _AjustesPageState extends State<AjustesPage> {
   late final TextEditingController _nombre;
   late final TextEditingController _impresora;
+  late final TextEditingController _telefono;
   late Map<String, bool> _etiqueta;
   bool _listo = false;
   // Valores al abrir: solo se guardan los campos que la persona cambió.
@@ -26,10 +27,12 @@ class _AjustesPageState extends State<AjustesPage> {
     final a = StoreScope.of(context).negocio.ajustes;
     _nombre = TextEditingController(text: a.nombrePlanta);
     _impresora = TextEditingController(text: a.impresoraModelo);
+    _telefono = TextEditingController(text: a.telefonoRespaldo);
     _etiqueta = {for (final k in camposEtiqueta.keys) k: a.campo(k)};
     _inicio = Ajustes(
       nombrePlanta: a.nombrePlanta,
       impresoraModelo: a.impresoraModelo,
+      telefonoRespaldo: a.telefonoRespaldo,
       etiqueta: Map.of(_etiqueta),
     );
     _listo = true;
@@ -39,6 +42,7 @@ class _AjustesPageState extends State<AjustesPage> {
   void dispose() {
     _nombre.dispose();
     _impresora.dispose();
+    _telefono.dispose();
     super.dispose();
   }
 
@@ -55,6 +59,9 @@ class _AjustesPageState extends State<AjustesPage> {
     final impresora = _impresora.text.trim() == _inicio.impresoraModelo
         ? actual.impresoraModelo
         : _impresora.text.trim();
+    final telefono = _telefono.text.trim() == _inicio.telefonoRespaldo
+        ? actual.telefonoRespaldo
+        : _telefono.text.trim();
     final etiqueta = {
       for (final k in camposEtiqueta.keys)
         k: _etiqueta[k] == _inicio.campo(k) ? actual.campo(k) : _etiqueta[k]!,
@@ -65,6 +72,7 @@ class _AjustesPageState extends State<AjustesPage> {
         Ajustes(
           nombrePlanta: nombre,
           impresoraModelo: impresora,
+          telefonoRespaldo: telefono,
           etiqueta: etiqueta,
         ),
       ),
@@ -73,6 +81,7 @@ class _AjustesPageState extends State<AjustesPage> {
     _inicio = Ajustes(
       nombrePlanta: _nombre.text.trim(),
       impresoraModelo: _impresora.text.trim(),
+      telefonoRespaldo: _telefono.text.trim(),
       etiqueta: Map.of(_etiqueta),
     );
     aviso(context, 'Ajustes guardados');
@@ -94,6 +103,19 @@ class _AjustesPageState extends State<AjustesPage> {
           ),
           const SizedBox(height: 8),
           const Text('Logo: se podrá subir aquí en la próxima versión.'),
+          const Titulo('Respaldo sin señal'),
+          TextField(
+            controller: _telefono,
+            keyboardType: TextInputType.phone,
+            decoration: const InputDecoration(
+              labelText: 'Celular que recibe los respaldos por SMS',
+              helperText:
+                  'Si un equipo no puede enviar sus cambios, manda un SMS '
+                  'a este número para no perderlos',
+              helperMaxLines: 2,
+              border: OutlineInputBorder(),
+            ),
+          ),
           const Titulo('Impresora de etiquetas'),
           TextField(
             controller: _impresora,

@@ -319,11 +319,15 @@ class Ajustes {
   Ajustes({
     this.nombrePlanta = 'Planta de Faenamiento "Lupita"',
     this.impresoraModelo = '',
+    this.telefonoRespaldo = '',
     Map<String, bool>? etiqueta,
   }) : etiqueta = etiqueta ?? {for (final k in camposEtiqueta.keys) k: true};
 
   String nombrePlanta;
   String impresoraModelo;
+
+  /// Celular que recibe por SMS los respaldos de los equipos sin señal.
+  String telefonoRespaldo;
   Map<String, bool> etiqueta;
 
   bool campo(String k) => etiqueta[k] ?? true;
@@ -333,6 +337,7 @@ class Ajustes {
   Map<String, Object?> toJson() => {
     'nombrePlanta': nombrePlanta,
     'impresoraModelo': impresoraModelo,
+    'telefonoRespaldo': telefonoRespaldo,
     for (final k in camposEtiqueta.keys) 'etiqueta_$k': campo(k),
   };
 
@@ -345,6 +350,7 @@ class Ajustes {
       nombrePlanta:
           j['nombrePlanta'] as String? ?? 'Planta de Faenamiento "Lupita"',
       impresoraModelo: j['impresoraModelo'] as String? ?? '',
+      telefonoRespaldo: j['telefonoRespaldo'] as String? ?? '',
       etiqueta: {
         for (final k in camposEtiqueta.keys)
           k: j['etiqueta_$k'] as bool? ?? viejo?[k] ?? true,
