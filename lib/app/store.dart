@@ -191,6 +191,17 @@ class AppStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Envía lo pendiente y trae lo de los demás equipos desde el servidor.
+  /// true = el servidor respondió; false = sin conexión (o equipo sin
+  /// conectar); null = este equipo trabaja solo, sin servidor.
+  Future<bool?> actualizarDatos() async {
+    final s = _sync;
+    if (s == null) return firebaseDisponible ? false : null;
+    final ok = await s.actualizar();
+    notifyListeners();
+    return ok;
+  }
+
   /// Ejecuta un cambio, lo guarda en el teléfono y avisa a las pantallas.
   /// El usuario activo tiene que elegir su PIN antes de seguir trabajando.
   bool get debeCambiarPin {

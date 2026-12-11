@@ -19,24 +19,30 @@ Future<void> actualizarTodo(BuildContext context) async {
     return;
   }
   if (!context.mounted) return;
-  store.reintentarEnvio();
-  // Da unos segundos para que salga lo pendiente antes de recargar.
-  for (var i = 0; i < 20 && store.porEnviar > 0; i++) {
+  aviso(context, 'Actualizando…');
+  final ok = await store.actualizarDatos();
+  // Da unos segundos para que se confirme lo enviado.
+  for (var i = 0; i < 20 && ok == true && store.porEnviar > 0; i++) {
     await Future<void>.delayed(const Duration(milliseconds: 500));
   }
   if (!context.mounted) return;
-  if (store.porEnviar > 0) {
+  if (ok == false || store.porEnviar > 0) {
     aviso(
       context,
-      'Sin conexión: tus ${store.porEnviar} cambios siguen guardados en este '
-      'equipo y se enviarán solos cuando haya internet.',
+      'Sin conexión: no se pudo actualizar. '
+      '${store.porEnviar > 0 ? 'Tus ${store.porEnviar} cambios siguen guardados en este equipo y ' : 'Todo sigue guardado en este equipo y '}'
+      'se actualizará solo cuando haya internet.',
     );
     return;
   }
   if (kIsWeb) {
-    aviso(context, 'Actualizando…');
     recargarApp();
   } else {
-    aviso(context, 'Datos actualizados');
+    aviso(
+      context,
+      ok == true
+          ? 'Datos actualizados'
+          : 'Este equipo trabaja sin servidor: no hay datos que traer',
+    );
   }
 }

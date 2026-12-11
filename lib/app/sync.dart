@@ -163,6 +163,36 @@ class Sincronizador {
 
   Timer? _reintento;
 
+  /// Botón Actualizar: envía lo pendiente y trae del servidor lo de los
+  /// demás equipos. Si la conexión inicial había fallado, la reintenta ya.
+  /// Devuelve true solo si el servidor respondió (hay internet).
+  Future<bool> actualizar() async {
+    if (!listo) {
+      _reintento?.cancel();
+      _reintento = null;
+      await empezar();
+      return listo;
+    }
+    final db = _db;
+    if (db == null) return false;
+    try {
+      enviar();
+      for (final col in Negocio.colecciones) {
+        final q = await db
+            .collection(col)
+            .get(const GetOptions(source: Source.server))
+            .timeout(const Duration(seconds: 20));
+        _recibir(col, q);
+      }
+      error = null;
+      _avisar();
+      return true;
+    } catch (e) {
+      _fallo(e);
+      return false;
+    }
+  }
+
   void _fallo(Object e) {
     final texto = '$e'.toLowerCase();
     error =
