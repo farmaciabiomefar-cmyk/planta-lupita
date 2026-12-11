@@ -80,6 +80,8 @@ void main() {
     );
     eq(n.estadoDe(martes), EstadoCobro.pagado, 'martes pagado');
     eq(n.deudaDe(lupe.id), 20.5, 'sigue debiendo lunes');
+    // Transferencia de más: la diferencia queda a favor del cliente.
+    eq(n.saldoAFavorDe(lupe.id), 55.0, 'transferido de más a favor');
     final m = n.crearPedido(d, clienteId: mina.id, pollos: 15);
     n.repartir(
       d,
@@ -107,7 +109,8 @@ void main() {
     );
     eq(n.cliente(n.clientes.last.id)!.nombre, 'Pollos Ana', 'importado');
     final v = n.ventas(desde: '2026-12-01', hasta: '2026-12-31');
-    eq(v.cobrado, 65.0, 'cobrado total');
+    // 20 en efectivo + los 100 que llegaron por transferencia.
+    eq(v.cobrado, 120.0, 'cobrado total');
     expect(n.historial, isNotEmpty);
     final prov = n.agregarProveedor(d, nombre: 'Granja Uno', telefono: '0991');
     final antes = n.historial.length;
