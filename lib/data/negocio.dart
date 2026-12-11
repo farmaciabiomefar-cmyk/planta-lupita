@@ -875,6 +875,39 @@ class Negocio {
   double deudaDe(String clienteId) =>
       redondear(pendientesDe(clienteId).fold(0.0, (s, p) => s + saldoDe(p)));
 
+  /// Días desde que se entregó el pedido (o desde su fecha) hasta hoy.
+  int diasSinPagar(Pedido p, {DateTime? ahora}) {
+    final desde = DateTime.parse(
+      p.entregadoEn == null ? p.fecha : fechaDe(p.entregadoEn!),
+    );
+    final h = DateTime.parse(fechaDe(ahora ?? DateTime.now()));
+    final d = h.difference(desde).inDays;
+    return d < 0 ? 0 : d;
+  }
+
+  /// Entregas sin pagar (o con abono) de todos los clientes, agrupadas por
+  /// cliente; primero quien lleva más días sin pagar.
+  List<MapEntry<Cliente, List<Pedido>>> cobranza() {
+    final porCliente = <String, List<Pedido>>{};
+    for (final p in vigentes) {
+      if (p.entregado && saldoDe(p) > 0) {
+        porCliente.putIfAbsent(p.clienteId, () => []).add(p);
+      }
+    }
+    final l = <MapEntry<Cliente, List<Pedido>>>[];
+    for (final e in porCliente.entries) {
+      final c = cliente(e.key);
+      if (c == null) continue;
+      e.value.sort((a, b) => diasSinPagar(b).compareTo(diasSinPagar(a)));
+      l.add(MapEntry(c, e.value));
+    }
+    l.sort(
+      (a, b) =>
+          diasSinPagar(b.value.first).compareTo(diasSinPagar(a.value.first)),
+    );
+    return l;
+  }
+
   /// Clientes con deuda, de mayor a menor.
   List<MapEntry<Cliente, double>> deudores() {
     final l = <MapEntry<Cliente, double>>[];

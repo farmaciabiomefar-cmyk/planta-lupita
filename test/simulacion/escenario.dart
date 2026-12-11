@@ -350,6 +350,20 @@ Revision simularDia() {
   );
   r.ver('Deuda de Rosa', n.deudaDe(rosa.id), 52.70);
 
+  // Cobranza: quién no ha pagado, con días sin pagar.
+  final cob = n.cobranza();
+  r.ver(
+    'Cobranza: clientes que deben',
+    (cob.map((e) => e.key.nombre).toList()..sort()).join(', '),
+    'Pedro, Rosa',
+  );
+  r.ver('Cobranza: entregado hoy = 0 días', n.diasSinPagar(pRosa), 0);
+  r.ver(
+    'Cobranza: a los 2 días',
+    n.diasSinPagar(pRosa, ahora: DateTime.now().add(const Duration(days: 2))),
+    2,
+  );
+
   // ------------------------------------- 8. Cobro de deudas al día siguiente
   final aPedro = n.registrarPago(rep1.id, pPedro, 20, FormaPago.efectivo);
   r.ver('Pedro paga 20: solo se aplica su saldo', aPedro, 16.25);

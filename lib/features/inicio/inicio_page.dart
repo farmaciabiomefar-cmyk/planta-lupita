@@ -4,6 +4,7 @@ import '../../app/store.dart';
 import '../../data/modelos.dart';
 import '../administradora/pollos_vivos_page.dart';
 import '../cargador/carga_page.dart';
+import '../cobranza/cobranza_page.dart';
 import '../distribuidor/pedidos_page.dart';
 import '../distribuidor/sobrantes_page.dart';
 import '../dueno/ajustes_page.dart';
@@ -67,6 +68,11 @@ final _sobrantes = _Modulo(
   Icons.inventory_2,
   () => const SobrantesPage(),
 );
+final _cobranza = _Modulo(
+  'Cobranza',
+  Icons.request_quote,
+  () => const CobranzaPage(),
+);
 final _reportes = _Modulo(
   'Reportes',
   Icons.bar_chart,
@@ -108,6 +114,7 @@ List<_Modulo> _modulosDe(Rol rol) => switch (rol) {
     _pedidos,
     _entregas,
     _resumen,
+    _cobranza,
     _vivos,
     _carga,
     _sobrantes,
@@ -123,6 +130,7 @@ List<_Modulo> _modulosDe(Rol rol) => switch (rol) {
     _vivos,
     _pedidos,
     _resumen,
+    _cobranza,
     _clientes,
     _proveedores,
     _reportes,
