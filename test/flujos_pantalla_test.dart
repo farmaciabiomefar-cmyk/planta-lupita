@@ -116,8 +116,8 @@ void main() {
     // 2. Lo pesa y le asigna repartidor.
     await _tocar(t, 'Doña Lupe');
     await _escribir(t, 'Peso en la balanza', '24');
-    await _tocar(t, 'Sin asignar');
-    await _tocar(t, 'Repartidor 1');
+    // El repartidor de la zona del cliente ya viene asignado.
+    expect(find.text('Repartidor 1'), findsOneWidget);
     await _tocar(t, 'Guardar');
     expect(p.librasPollo, 24);
     expect(p.valor, 36);
