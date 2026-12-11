@@ -26,7 +26,9 @@ class Sincronizador {
     required void Function() guardar,
     required void Function() avisar,
     required void Function(String id) alQuitarSemilla,
-  }) : _negocio = negocio,
+    FirebaseFirestore? db,
+  }) : _dbInyectada = db,
+       _negocio = negocio,
        _guardar = guardar,
        _avisar = avisar,
        _alQuitarSemilla = alQuitarSemilla;
@@ -36,6 +38,52 @@ class Sincronizador {
   final void Function() _guardar;
   final void Function() _avisar;
   final void Function(String id) _alQuitarSemilla;
+
+  /// Base de datos para pruebas (si no, la de Firebase).
+  final FirebaseFirestore? _dbInyectada;
+
+  /// Campo con la hora del servidor de la última escritura de cada
+  /// documento: permite pedir solo lo que cambió.
+  static const campoMarca = '_mod';
+
+  /// Se vuelve a pedir un poco antes de la marca, por seguridad (cuesta
+  /// pocas lecturas y cubre escrituras que se confirmaron casi a la vez).
+  static const _margen = Duration(minutes: 10);
+
+  /// Consulta de una colección: todo, la primera vez en este equipo; luego,
+  /// solo lo que cambió desde la última marca recibida.
+  Query<Map<String, dynamic>> _consulta(FirebaseFirestore db, String col) {
+    final m = pendientes.marcas[col];
+    final q = db.collection(col);
+    if (m == null) return q;
+    return q.where(
+      campoMarca,
+      isGreaterThan: Timestamp.fromMillisecondsSinceEpoch(
+        m - _margen.inMilliseconds,
+      ),
+    );
+  }
+
+  /// Datos de un documento del servidor sin la marca, y la marca aparte.
+  /// La marca se anota en [marcas] (por defecto, las del equipo); quien
+  /// descarga varias colecciones las anota aparte y solo las pasa al
+  /// equipo después de aplicar todos los datos.
+  Map<String, dynamic> _sinMarca(
+    String col,
+    Map<String, dynamic> datos, [
+    Map<String, int>? marcas,
+  ]) {
+    final destino = marcas ?? pendientes.marcas;
+    final copia = Map<String, dynamic>.of(datos);
+    final marca = copia.remove(campoMarca);
+    if (marca is Timestamp) {
+      final ms = marca.millisecondsSinceEpoch;
+      if (ms > (destino[col] ?? pendientes.marcas[col] ?? 0)) {
+        destino[col] = ms;
+      }
+    }
+    return copia;
+  }
 
   final _escuchas = <StreamSubscription<Object?>>[];
   final _enVuelo = <String, String>{};
@@ -85,18 +133,25 @@ class Sincronizador {
   }
 
   Future<void> empezar() async {
-    final db = _db = FirebaseFirestore.instance;
+    final db = _db = _dbInyectada ?? FirebaseFirestore.instance;
     final n = _negocio();
     try {
+      // La primera vez en este equipo se baja todo una sola vez; después,
+      // solo lo que cambió (muchas menos lecturas del servidor).
+      final completa =
+          !pendientes.yaSincronizo ||
+          Negocio.colecciones.any((c) => !pendientes.marcas.containsKey(c));
       final servidor = <String, Map<String, dynamic>>{};
+      // Marcas nuevas: se pasan al equipo solo cuando todo está aplicado (si
+      // la conexión se corta a mitad, se vuelve a pedir desde la anterior).
+      final nuevas = <String, int>{};
       for (final col in Negocio.colecciones) {
         // Del servidor (sin señal falla al instante y se reintenta luego;
         // mientras tanto se trabaja con lo guardado en el equipo).
-        final q = await db
-            .collection(col)
+        final q = await (completa ? db.collection(col) : _consulta(db, col))
             .get(const GetOptions(source: Source.server));
         for (final d in q.docs) {
-          servidor['$col/${d.id}'] = d.data();
+          servidor['$col/${d.id}'] = _sinMarca(col, d.data(), nuevas);
         }
       }
 
@@ -137,22 +192,35 @@ class Sincronizador {
       conservados.forEach((clave, antes) {
         n.anotarRespaldo(clave, antes, n.documento(clave));
       });
+      // Ya aplicado todo: ahora sí avanzan las marcas.
+      for (final col in Negocio.colecciones) {
+        final m = nuevas[col];
+        final actual = pendientes.marcas[col];
+        if (m != null && (actual == null || m > actual)) {
+          pendientes.marcas[col] = m;
+        }
+        // Documentos viejos sin marca: desde el comienzo de las marcas.
+        pendientes.marcas.putIfAbsent(col, () => 0);
+      }
 
-      // Lo que solo existe en este equipo se sube completo.
-      for (final clave in n.documentos().keys) {
-        if (!servidor.containsKey(clave)) pendientes.marcarCompleto(clave);
+      // Lo que solo existe en este equipo se sube completo (solo se sabe
+      // cuando se bajó todo).
+      if (completa) {
+        for (final clave in n.documentos().keys) {
+          if (!servidor.containsKey(clave)) pendientes.marcarCompleto(clave);
+        }
       }
 
       _guardar();
       enviar();
-      for (final col in Negocio.colecciones) {
-        _escuchas.add(
-          db
-              .collection(col)
-              .snapshots(includeMetadataChanges: true)
-              .listen((q) => _recibir(col, q), onError: _fallo),
-        );
-      }
+      _escuchar(db);
+      // Las escuchas se renuevan con la marca más reciente: si el equipo
+      // pasa mucho tiempo sin señal, al volver solo pide lo nuevo.
+      _renovar?.cancel();
+      _renovar = Timer.periodic(const Duration(minutes: 30), (_) {
+        final d = _db;
+        if (d != null && listo) _escuchar(d);
+      });
       listo = true;
       error = null;
       _avisar();
@@ -162,6 +230,22 @@ class Sincronizador {
   }
 
   Timer? _reintento;
+  Timer? _renovar;
+
+  /// (Re)crea las escuchas de todas las colecciones con la marca actual.
+  void _escuchar(FirebaseFirestore db) {
+    for (final s in _escuchas) {
+      s.cancel();
+    }
+    _escuchas.clear();
+    for (final col in Negocio.colecciones) {
+      _escuchas.add(
+        _consulta(db, col)
+            .snapshots(includeMetadataChanges: true)
+            .listen((q) => _recibir(col, q), onError: _fallo),
+      );
+    }
+  }
 
   /// Botón Actualizar: envía lo pendiente y trae del servidor lo de los
   /// demás equipos. Si la conexión inicial había fallado, la reintenta ya.
@@ -178,12 +262,12 @@ class Sincronizador {
     try {
       enviar();
       for (final col in Negocio.colecciones) {
-        final q = await db
-            .collection(col)
+        final q = await _consulta(db, col)
             .get(const GetOptions(source: Source.server))
             .timeout(const Duration(seconds: 20));
         _recibir(col, q);
       }
+      _escuchar(db); // con la marca recién actualizada
       error = null;
       _avisar();
       return true;
@@ -216,11 +300,14 @@ class Sincronizador {
   void _recibir(String col, QuerySnapshot<Map<String, dynamic>> q) {
     final n = _negocio();
     var cambio = false;
+    final marcaAntes = pendientes.marcas[col];
+    final nuevas = <String, int>{};
     for (final c in q.docChanges) {
       final d = c.doc;
       if (d.metadata.hasPendingWrites) continue; // es un cambio propio
-      final datos = d.data();
-      if (datos == null) continue;
+      final crudo = d.data();
+      if (crudo == null) continue;
+      final datos = _sinMarca(col, crudo, nuevas);
       final clave = '$col/${d.id}';
       final local = n.documento(clave);
       final unido = pendientes.fusionar(clave, datos, local);
@@ -228,7 +315,13 @@ class Sincronizador {
       n.aplicarRemoto(col, d.id, unido);
       cambio = true;
     }
-    if (cambio) _guardar();
+    // La marca avanza recién después de aplicar todo lo recibido.
+    final m = nuevas[col];
+    if (m != null && m > (pendientes.marcas[col] ?? 0)) {
+      pendientes.marcas[col] = m;
+    }
+    // También se guarda si avanzó la marca, para no volver a pedirlo.
+    if (cambio || pendientes.marcas[col] != marcaAntes) _guardar();
     _avisar();
   }
 
@@ -251,7 +344,10 @@ class Sincronizador {
       db
           .collection(p[0])
           .doc(p[1])
-          .set(datos, SetOptions(merge: true))
+          .set({
+            ...datos,
+            campoMarca: FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true))
           .then((_) {
             if (_enVuelo[clave] == firma) _enVuelo.remove(clave);
             pendientes.confirmar(clave, datos, _negocio().documento(clave));
@@ -267,6 +363,7 @@ class Sincronizador {
 
   Future<void> detener() async {
     _reintento?.cancel();
+    _renovar?.cancel();
     for (final s in _escuchas) {
       await s.cancel();
     }

@@ -88,6 +88,13 @@ class AppStore extends ChangeNotifier {
       // Si no se puede leer, todo lo local se volverá a enviar completo.
       store.pendientes = Pendientes();
     }
+    if (aviso != null) {
+      // Los datos del equipo se reiniciaron: hay que volver a bajar todo
+      // del servidor (no solo lo nuevo), como un equipo recién conectado.
+      store.pendientes
+        ..marcas.clear()
+        ..yaSincronizo = false;
+    }
     if (FirebaseConfig.configurado) {
       // Si Firebase tarda (señal lenta), la app abre igual con lo guardado
       // en el equipo y la sincronización empieza sola cuando termine.
