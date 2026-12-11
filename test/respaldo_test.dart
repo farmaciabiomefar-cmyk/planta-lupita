@@ -46,6 +46,11 @@ void main() {
       pend.sinEnviarDesde,
     );
 
+    // Pendientes guardados por la versión anterior (sin hora): el aviso
+    // también debe aparecer.
+    final viejoJson = pend.toJson()..remove('desde');
+    expect(Pendientes.fromJson(viejoJson).sinEnviarDesde, isNotNull);
+
     final sms = crearRespaldo(tel, pend, quien: 'Repartidor 1')!;
     expect(sms, contains('Entrega #1 Dona Lupe Perez'));
     expect(sms, isNot(contains('9876')), reason: 'los PIN no viajan');

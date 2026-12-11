@@ -125,6 +125,11 @@ class Pendientes {
     c.forEach((k, v) {
       p.campos[k as String] = {...(v as List).cast<String>()};
     });
+    // Datos de una versión anterior: había pendientes sin hora guardada.
+    // Se toma la hora de ahora para que el aviso aparezca igual.
+    if (p.campos.isNotEmpty && p._desde == null) {
+      p._desde = DateTime.now().millisecondsSinceEpoch;
+    }
     return p;
   }
 }
