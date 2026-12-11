@@ -254,6 +254,17 @@ class _EntregaPageState extends State<EntregaPage> {
       aviso(context, 'Escribe un monto válido');
       return;
     }
+    // Pudo llegar otro cobro (de otro equipo) mientras el diálogo estaba
+    // abierto: se pide revisar en vez de guardar otro monto.
+    if (store.negocio.saldoDe(anterior) != saldo) {
+      aviso(
+        context,
+        'El saldo cambió mientras cobrabas (llegó otro cobro). '
+        'Revísalo y vuelve a cobrar.',
+      );
+      setState(() {});
+      return;
+    }
     var aplicado = 0.0;
     store.hacer(
       (n) => aplicado = n.registrarPago(store.uid, anterior, m, forma),
