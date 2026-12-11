@@ -93,9 +93,8 @@ class Almacen {
       _prefs
           .setString(clave, valor)
           .then(
-            (ok) => error = ok ? null : 'No se pudo guardar en este equipo',
-            onError: (Object e) =>
-                error = 'No se pudo guardar en este equipo: $e',
+            (ok) => _resultado(clave, ok ? null : 'sin espacio'),
+            onError: (Object e) => _resultado(clave, '$e'),
           );
       return;
     }
@@ -180,5 +179,20 @@ class Almacen {
       }
     }).toJS;
     return c.future;
+  }
+
+  /// Claves que no se pudieron guardar. El aviso solo se quita cuando se
+  /// guarda la misma clave que falló.
+  final _fallidasSimple = <String, String>{};
+
+  void _resultado(String clave, String? fallo) {
+    if (fallo == null) {
+      _fallidasSimple.remove(clave);
+    } else {
+      _fallidasSimple[clave] = fallo;
+    }
+    error = _fallidasSimple.isEmpty
+        ? null
+        : 'No se pudo guardar en este equipo: ${_fallidasSimple.values.first}';
   }
 }
