@@ -408,9 +408,7 @@ class Negocio {
           .map((e) => e.value)
           .join(', ');
       return 'planta: ${a.nombrePlanta}; impresora: '
-          '${a.impresoraModelo.isEmpty ? '—' : a.impresoraModelo}; '
-          'respaldo SMS: ${a.telefonoRespaldo.isEmpty ? '—' : a.telefonoRespaldo}; '
-          'etiqueta: $activos';
+          '${a.impresoraModelo.isEmpty ? '—' : a.impresoraModelo}; etiqueta: $activos';
     }
 
     _anotar(por, 'Ajustes', resumen(ajustes), resumen(nuevos));
@@ -1256,79 +1254,6 @@ class Negocio {
         if (id == 'precios') precios = Precios.fromJson(j);
         if (id == 'ajustes') ajustes = Ajustes.fromJson(j);
     }
-  }
-
-  /// Aplica el respaldo por SMS de otro equipo (ver respaldo.dart): los
-  /// mismos campos que ese equipo no alcanzó a enviar. Devuelve cuántos
-  /// registros se aplicaron. Lanza [FormatException] sin cambiar nada si
-  /// alguno no se puede aplicar.
-  /// Si el equipo original reaparece y envía lo suyo, son los mismos
-  /// valores: no se duplica nada (los registros conservan su id).
-  int recuperarRespaldo(
-    String por,
-    String deQuien,
-    Map<String, Map<String, Object?>> docs, {
-    Set<String> completos = const {},
-  }) {
-    // Primero lo que otros registros usan: clientes antes que pedidos,
-    // pedidos antes que pagos; el historial al final.
-    const orden = [
-      'clientes',
-      'proveedores',
-      'movimientos',
-      'pedidos',
-      'pagos',
-      'historial',
-    ];
-    final claves = docs.keys.toList()
-      ..sort(
-        (a, b) => orden
-            .indexOf(a.split('/').first)
-            .compareTo(orden.indexOf(b.split('/').first)),
-      );
-    // Todo o nada: se prueba en una copia. Si a este equipo le falta la
-    // base de algún registro (por ejemplo, un pedido que aún no bajó del
-    // servidor y del que el respaldo trae solo lo cambiado), no se aplica
-    // nada y el respaldo se puede volver a intentar después.
-    final prueba = Negocio.desdeJson(serializar());
-    final faltan = <String>[];
-    for (final clave in claves) {
-      final p = clave.split('/');
-      if (p.length != 2 || !orden.contains(p[0])) {
-        faltan.add(clave);
-        continue;
-      }
-      // Solo lo cambiado de un registro que aquí no existe: no se inventa
-      // el resto con valores por defecto.
-      if (!completos.contains(clave) && prueba.documento(clave) == null) {
-        faltan.add(clave);
-        continue;
-      }
-      try {
-        prueba.aplicarRemoto(p[0], p[1], {
-          ...?prueba.documento(clave),
-          ...docs[clave]!,
-        });
-      } catch (_) {
-        faltan.add(clave);
-      }
-    }
-    if (faltan.isNotEmpty) {
-      throw FormatException(
-        'A este equipo le faltan datos de ${faltan.length} registros del '
-        'respaldo. Conéctalo a internet, toca Actualizar y vuelve a '
-        'aplicarlo.',
-      );
-    }
-    for (final clave in claves) {
-      final p = clave.split('/');
-      aplicarRemoto(p[0], p[1], {...?documento(clave), ...docs[clave]!});
-    }
-    _anotar(
-      por,
-      'Respaldo SMS recuperado de $deQuien: ${claves.length} registros',
-    );
-    return claves.length;
   }
 
   /// Un documento por su clave "coleccion/id" (null si no existe).

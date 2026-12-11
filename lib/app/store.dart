@@ -9,7 +9,6 @@ import 'plataforma/almacen.dart';
 import '../data/modelos.dart';
 import '../data/negocio.dart';
 import '../data/pendientes.dart';
-import '../data/respaldo.dart';
 import 'firebase_config.dart';
 import 'sync.dart';
 
@@ -53,46 +52,6 @@ class AppStore extends ChangeNotifier {
   /// equipo trabaja sin servidor).
   DateTime? get sinEnviarDesde =>
       _sync == null ? null : pendientes.sinEnviarDesde;
-
-  /// Texto del SMS de respaldo con lo que falta enviar (null si nada).
-  String? textoRespaldo() => crearRespaldo(
-    negocio,
-    pendientes,
-    quien: actual?.nombre ?? 'Equipo sin sesión',
-  );
-
-  /// Aplica el respaldo pegado. Devuelve cuántos registros se aplicaron.
-  /// Lanza [FormatException] si el código está dañado o no hay permiso.
-  int recuperarRespaldo(Respaldo r) {
-    if (!puedeRecuperarRespaldo(actual) || !sesionValida) {
-      throw const FormatException('Tu usuario no puede recuperar respaldos.');
-    }
-    if (debeCambiarPin) {
-      throw const FormatException('Primero elige tu PIN.');
-    }
-    final antes = negocio.documentos();
-    // Si falla, lanza antes de cambiar nada.
-    final n = negocio.recuperarRespaldo(
-      uid,
-      r.quien,
-      r.docs,
-      completos: r.completos,
-    );
-    pendientes.marcar(antes, negocio.documentos());
-    // Todo lo del respaldo se envía, aunque este equipo ya tuviera el mismo
-    // valor (puede ser un valor viejo que el servidor ya no tiene).
-    for (final e in r.docs.entries) {
-      if (r.completos.contains(e.key)) {
-        pendientes.marcarCompleto(e.key);
-      } else {
-        pendientes.marcarCampos(e.key, e.value.keys.where((k) => k != 'id'));
-      }
-    }
-    notifyListeners();
-    _guardarLocal();
-    _sync?.enviar();
-    return n;
-  }
 
   /// Verdadero si este equipo sincroniza con los demás.
   bool get servidorConfigurado => _sync != null;

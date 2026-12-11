@@ -56,13 +56,6 @@ class Pendientes {
     });
   }
 
-  /// Marca campos para enviar aunque no hayan cambiado en este equipo
-  /// (por ejemplo, los que llegaron en un respaldo de otro equipo).
-  void marcarCampos(String clave, Iterable<String> nombres) {
-    _empieza();
-    campos.putIfAbsent(clave, () => {}).addAll(nombres);
-  }
-
   void marcarCompleto(String clave) {
     _empieza();
     campos.putIfAbsent(clave, () => {}).add(todoElDocumento);

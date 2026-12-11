@@ -2,16 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../features/respaldo/respaldo_page.dart';
 import 'store.dart';
 
-/// Navegador de la app, para abrir el respaldo desde el aviso (que está
-/// arriba de todas las pantallas, fuera del navegador).
-final navegadorApp = GlobalKey<NavigatorState>();
-
 /// Si hay cambios que no se envían desde hace más de 2 minutos, avisa
-/// arriba de todas las pantallas, con el contador y el botón de respaldo
-/// por SMS. Pasa a rojo después de 30 minutos.
+/// arriba de todas las pantallas, con el contador y un botón para enviar
+/// ya. Pasa a rojo después de 30 minutos. Los cambios están guardados en
+/// el teléfono; el aviso es para que nadie lo apague, lo pierda o borre
+/// sus datos antes de que suban.
 class AvisoSinEnviar extends StatefulWidget {
   const AvisoSinEnviar({super.key, required this.child});
 
@@ -26,6 +23,13 @@ class AvisoSinEnviar extends StatefulWidget {
 
 class _AvisoSinEnviarState extends State<AvisoSinEnviar> {
   Timer? _reloj;
+  var _enviando = false;
+
+  Future<void> _enviar(AppStore store) async {
+    setState(() => _enviando = true);
+    await store.actualizarDatos();
+    if (mounted) setState(() => _enviando = false);
+  }
 
   @override
   void initState() {
@@ -63,8 +67,8 @@ class _AvisoSinEnviarState extends State<AvisoSinEnviar> {
     final texto =
         '${store.porEnviar} '
         '${store.porEnviar == 1 ? 'cambio sin enviar' : 'cambios sin enviar'} '
-        'hace ${_hace(cuanto)}. Busca señal o manda el respaldo por SMS '
-        'para no perderlos.';
+        'hace ${_hace(cuanto)}. Están guardados en este equipo: busca señal '
+        'para que suban y no lo apagues ni borres sus datos.';
     return Column(
       children: [
         SafeArea(
@@ -91,10 +95,8 @@ class _AvisoSinEnviarState extends State<AvisoSinEnviar> {
                   ),
                   const SizedBox(width: 8),
                   FilledButton.tonal(
-                    onPressed: () => navegadorApp.currentState?.push(
-                      MaterialPageRoute(builder: (_) => const RespaldoPage()),
-                    ),
-                    child: const Text('Respaldo'),
+                    onPressed: _enviando ? null : () => _enviar(store),
+                    child: Text(_enviando ? 'Enviando…' : 'Enviar ya'),
                   ),
                 ],
               ),

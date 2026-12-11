@@ -34,7 +34,6 @@ class PlantaLupitaApp extends StatelessWidget {
         useMaterial3: true,
       ),
       home: const _Raiz(),
-      navigatorKey: navegadorApp,
       builder: (context, child) => AvisoSinEnviar(
         child: AvisoActualizacion(child: child ?? const SizedBox()),
       ),
