@@ -691,17 +691,25 @@ class Negocio {
   double _validoDe(Pago x, Set<String> visitados) {
     final origen = x.origenId == null ? null : pedido(x.origenId!);
     if (origen == null) return 0;
+    return _repartoDe(origen, visitados)[x.id] ?? 0;
+  }
+
+  /// Reparte, en una sola pasada y en orden, el saldo a favor de [origen]
+  /// entre sus usos: cada uno vale hasta donde todavía alcanzaba.
+  Map<String, double> _repartoDe(Pedido origen, Set<String> visitados) {
     var disponible = _pagado(origen, visitados) - _valorEfectivo(origen);
+    final r = <String, double>{};
     for (final c in _consumosDe(origen)) {
-      if (c.id == x.id) break;
-      disponible -= _validoDe(c, visitados);
+      final v = c.monto < disponible ? c.monto : disponible;
+      final valido = v > 0 ? redondear(v) : 0.0;
+      r[c.id] = valido;
+      disponible -= valido;
     }
-    final v = x.monto < disponible ? x.monto : disponible;
-    return v > 0 ? redondear(v) : 0;
+    return r;
   }
 
   double _consumidoDe(Pedido p) =>
-      redondear(_consumosDe(p).fold(0.0, (s, c) => s + _validoDe(c, const {})));
+      redondear(_repartoDe(p, const {}).values.fold(0.0, (s, v) => s + v));
 
   double saldoDe(Pedido p) {
     if (p.anulado) return 0;

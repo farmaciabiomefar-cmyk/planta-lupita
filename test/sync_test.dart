@@ -211,4 +211,22 @@ void main() {
       expect(uno.deudaDe(c.id), 7);
     },
   );
+
+  test('Un saldo a favor repartido en muchas entregas se calcula rápido', () {
+    final n = Negocio.inicial();
+    final d = n.usuarios.first.id;
+    final c = n.agregarCliente(d, nombre: 'Lupe');
+    final a = n.crearPedido(d, clienteId: c.id, pollos: 1);
+    n.repartir(d, a, pollos: 1, librasPollo: 4, librasMenudencia: 0);
+    n.registrarPago(d, a, 106, FormaPago.efectivo, vueltoPendiente: 100);
+    for (var i = 0; i < 40; i++) {
+      final p = n.crearPedido(d, clienteId: c.id, pollos: 1);
+      n.repartir(d, p, pollos: 1, librasPollo: 1, librasMenudencia: 0);
+      n.aplicarSaldoAFavor(d, p);
+    }
+    final reloj = Stopwatch()..start();
+    expect(n.saldoAFavorDe(c.id), 40);
+    expect(n.excedenteDe(a), 40);
+    expect(reloj.elapsedMilliseconds, lessThan(2000));
+  });
 }
