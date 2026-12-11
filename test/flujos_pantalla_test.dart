@@ -34,6 +34,15 @@ Future<void> _tocar(WidgetTester t, String texto) async {
   await t.pumpAndSettle();
 }
 
+/// Toca la primera entrega del cliente (las que faltan entregar van arriba).
+Future<void> _tocarPrimera(WidgetTester t, String texto) async {
+  final item = find.text(texto).first;
+  await t.ensureVisible(item);
+  await t.pumpAndSettle();
+  await t.tap(item);
+  await t.pumpAndSettle();
+}
+
 Future<void> _abrir(WidgetTester t, String apartado) async {
   final tarjeta = find.descendant(
     of: find.byType(GridView),
@@ -153,7 +162,9 @@ void main() {
     expect(p2.valor, 20);
     await _como(t, store, rep);
     await _abrir(t, 'Entregas');
-    await _tocar(t, 'Doña Lupe');
+    // La entrega anterior sigue en la lista por su vuelto pendiente.
+    expect(find.text('Doña Lupe'), findsNWidgets(2));
+    await _tocarPrimera(t, 'Doña Lupe');
     expect(find.text('−\$1.50'), findsOneWidget);
     expect(find.text('\$18.50'), findsOneWidget);
     await _escribir(t, 'Monto que entrega el cliente', '18.50');
@@ -174,7 +185,7 @@ void main() {
     );
     await _como(t, store, rep);
     await _abrir(t, 'Entregas');
-    await _tocar(t, 'Doña Lupe');
+    await _tocarPrimera(t, 'Doña Lupe');
     await _tocar(t, 'Entregar y dejar pendiente');
     await _tocar(t, 'Confirmar');
     expect(n.deudaDe(lupe.id), 12);
