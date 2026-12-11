@@ -192,13 +192,14 @@ class Sincronizador {
 
       _guardar();
       enviar();
-      for (final col in Negocio.colecciones) {
-        _escuchas.add(
-          _consulta(db, col)
-              .snapshots(includeMetadataChanges: true)
-              .listen((q) => _recibir(col, q), onError: _fallo),
-        );
-      }
+      _escuchar(db);
+      // Las escuchas se renuevan con la marca más reciente: si el equipo
+      // pasa mucho tiempo sin señal, al volver solo pide lo nuevo.
+      _renovar?.cancel();
+      _renovar = Timer.periodic(const Duration(minutes: 30), (_) {
+        final d = _db;
+        if (d != null && listo) _escuchar(d);
+      });
       listo = true;
       error = null;
       _avisar();
@@ -208,6 +209,22 @@ class Sincronizador {
   }
 
   Timer? _reintento;
+  Timer? _renovar;
+
+  /// (Re)crea las escuchas de todas las colecciones con la marca actual.
+  void _escuchar(FirebaseFirestore db) {
+    for (final s in _escuchas) {
+      s.cancel();
+    }
+    _escuchas.clear();
+    for (final col in Negocio.colecciones) {
+      _escuchas.add(
+        _consulta(db, col)
+            .snapshots(includeMetadataChanges: true)
+            .listen((q) => _recibir(col, q), onError: _fallo),
+      );
+    }
+  }
 
   /// Botón Actualizar: envía lo pendiente y trae del servidor lo de los
   /// demás equipos. Si la conexión inicial había fallado, la reintenta ya.
@@ -229,6 +246,7 @@ class Sincronizador {
             .timeout(const Duration(seconds: 20));
         _recibir(col, q);
       }
+      _escuchar(db); // con la marca recién actualizada
       error = null;
       _avisar();
       return true;
@@ -318,6 +336,7 @@ class Sincronizador {
 
   Future<void> detener() async {
     _reintento?.cancel();
+    _renovar?.cancel();
     for (final s in _escuchas) {
       await s.cancel();
     }

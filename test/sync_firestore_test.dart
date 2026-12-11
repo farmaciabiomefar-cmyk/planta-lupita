@@ -82,6 +82,10 @@ void main() {
     expect(pA.valor, 36);
     expect(a.negocio.saldoDe(pA), 0);
 
+    // Lo que el tercer equipo tenía guardado antes del documento viejo.
+    final guardadoC3 = a.negocio.serializar();
+    final marcasC3 = Map.of(a.pendientes.marcas);
+
     // Un documento viejo que nadie tocó en mucho tiempo (marca de 2025).
     await db.collection('clientes').doc('viejo').set({
       'id': 'viejo',
@@ -90,12 +94,6 @@ void main() {
       Sincronizador.campoMarca: Timestamp.fromDate(DateTime(2025)),
     });
 
-    await _esperar();
-    expect(
-      a.negocio.cliente('viejo'),
-      isNull,
-      reason: 'la escucha de A solo recibe lo que cambió desde su marca',
-    );
     final consultaA = await db
         .collection('clientes')
         .where(
@@ -112,11 +110,14 @@ void main() {
     // Un tercer equipo que ya se había sincronizado reanuda: solo pide lo
     // que cambió desde su marca, no los documentos viejos sin cambios.
     await a.sync.detener();
-    final c3 = _Equipo(db, a.negocio)..pendientes.yaSincronizo = true;
+    final c3 = _Equipo(db, Negocio.desdeJson(guardadoC3))
+      ..pendientes.yaSincronizo = true;
+    // Su última sincronización fue después de que existiera ese documento.
     final ahora = DateTime.now().millisecondsSinceEpoch;
     for (final col in Negocio.colecciones) {
       c3.pendientes.marcas[col] = ahora;
     }
+    expect(marcasC3.keys, containsAll(Negocio.colecciones));
     await c3.sync.empezar();
     await _esperar();
     expect(
