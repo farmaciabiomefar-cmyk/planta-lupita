@@ -75,13 +75,22 @@
     }
     navigator.serviceWorker.addEventListener('controllerchange', recargar);
     setTimeout(recargar, 90000);
-    navigator.serviceWorker
-      .getRegistration()
+    // Registra el trabajador con la versión publicada: el navegador lo
+    // trata como nuevo y lo instala aunque su revisión automática no lo
+    // haya notado todavía.
+    fetch('app_version.txt?t=' + Date.now(), { cache: 'no-store' })
       .then(function (r) {
-        if (!r) return recargar();
-        return r.update().then(function () {
-          if (!r.installing && !r.waiting) recargar();
-        });
+        return r.ok ? r.text() : '';
+      })
+      .then(function (v) {
+        v = (v || '').trim();
+        // Sin dato, o esta página ya es la versión publicada: solo recargar.
+        if (!v || v.indexOf('<') >= 0 || v === '__VERSION__') return recargar();
+        return navigator.serviceWorker
+          .register('flutter_service_worker.js?v=' + v)
+          .then(function (r) {
+            if (!r.installing && !r.waiting) recargar();
+          });
       })
       .catch(recargar);
   };
