@@ -18,8 +18,18 @@ class Almacen {
   final _porEscribir = <String, String>{};
   var _escribiendo = false;
 
-  /// Último error al guardar (null si todo bien).
-  String? error;
+  /// Último error al guardar (null si todo bien). Al cambiar, avisa.
+  String? get error => _error;
+  set error(String? e) {
+    if (e == _error) return;
+    _error = e;
+    alCambiar?.call();
+  }
+
+  String? _error;
+
+  /// Se llama cuando el estado de guardado cambia (para avisar a pantallas).
+  void Function()? alCambiar;
 
   static const _usaIdb = 'planta_lupita_usa_indexeddb';
 
@@ -50,7 +60,13 @@ class Almacen {
       if (db != null) {
         try {
           v = await _leer(db, k);
-        } catch (_) {}
+        } catch (_) {
+          // Nunca se confunde un error de lectura con "no hay datos".
+          throw StateError(
+            'No se pudieron leer los datos guardados en este equipo. Cierra '
+            'la app por completo y vuelve a abrirla. No se perdió nada.',
+          );
+        }
       }
       // Migración: lo que estaba en el almacenamiento simple pasa a IndexedDB.
       final viejo = prefs.getString(k);

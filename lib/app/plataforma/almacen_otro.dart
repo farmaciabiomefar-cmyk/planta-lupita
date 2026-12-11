@@ -6,8 +6,18 @@ class Almacen {
 
   final SharedPreferences _prefs;
 
-  /// Último error al guardar (null si todo bien).
-  String? error;
+  /// Último error al guardar (null si todo bien). Al cambiar, avisa.
+  String? get error => _error;
+  set error(String? e) {
+    if (e == _error) return;
+    _error = e;
+    alCambiar?.call();
+  }
+
+  String? _error;
+
+  /// Se llama cuando el estado de guardado cambia (para avisar a pantallas).
+  void Function()? alCambiar;
 
   static Future<Almacen> abrir(List<String> claves) async =>
       Almacen._(await SharedPreferences.getInstance());

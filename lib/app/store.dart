@@ -76,6 +76,7 @@ class AppStore extends ChangeNotifier {
           'respaldo ($copia) para recuperarlos; avisa al dueño.';
     }
     final store = AppStore._(prefs, n)..avisoCarga = aviso;
+    prefs.alCambiar = store.notifyListeners;
     try {
       final ps = prefs.leer(_clavePendientes);
       if (ps != null) {
