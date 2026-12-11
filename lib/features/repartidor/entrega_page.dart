@@ -34,12 +34,8 @@ class _EntregaPageState extends State<EntregaPage> {
   }
 
   /// Saldo a favor del cliente que se descuenta de este pedido.
-  double _favorPara(Pedido p) {
-    final n = StoreScope.read(context).negocio;
-    final favor = n.saldoAFavorDe(p.clienteId);
-    final saldo = n.saldoDe(p);
-    return favor < saldo ? favor : saldo;
-  }
+  double _favorPara(Pedido p) =>
+      StoreScope.read(context).negocio.saldoAFavorPara(p);
 
   Future<void> _corregirPeso(Pedido p) async {
     final c = TextEditingController(text: '${p.librasPollo}');
@@ -289,8 +285,7 @@ class _EntregaPageState extends State<EntregaPage> {
     final c = n.cliente(p.clienteId);
     final saldoPedido = n.saldoDe(p);
     // Lo que el cliente tiene a favor (vuelto pendiente) se descuenta.
-    final favorCliente = n.saldoAFavorDe(p.clienteId);
-    final favor = favorCliente < saldoPedido ? favorCliente : saldoPedido;
+    final favor = n.saldoAFavorPara(p);
     final saldo = redondear(saldoPedido - favor);
     // Un pedido con pollos no se entrega ni se cobra sin su peso.
     final sinPesar = !p.entregado && p.pollos > 0 && p.librasPollo <= 0;

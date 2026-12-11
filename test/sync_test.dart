@@ -286,4 +286,60 @@ void main() {
       expect(uno.deudaDe(c.id), 0);
     },
   );
+
+  test('El saldo a favor no vuelve en círculo al pedido de donde salió', () {
+    final n = Negocio.inicial();
+    final d = n.usuarios.first.id;
+    final m = n.agregarUsuario(
+      d,
+      nombre: 'M',
+      rol: Rol.mantenimiento,
+      pin: '1234',
+    );
+    final c = n.agregarCliente(d, nombre: 'Lupe');
+    Pedido pedido(double libras) {
+      final p = n.crearPedido(d, clienteId: c.id, pollos: 1);
+      n.repartir(d, p, pollos: 1, librasPollo: libras, librasMenudencia: 0);
+      // El cliente entrega 20 y lo que pasa del valor queda a favor.
+      n.registrarPago(
+        d,
+        p,
+        20,
+        FormaPago.efectivo,
+        vueltoPendiente: p.valor < 20 ? 20 - p.valor : 0,
+      );
+      return p;
+    }
+
+    void valor(Pedido p, double libras) => n.corregirPedido(
+      m.id,
+      p,
+      pollos: 1,
+      librasPollo: libras,
+      librasMenudencia: 0,
+      precioPollo: 1,
+      precioMenudencia: 1,
+      motivo: 'prueba',
+    );
+
+    final a = pedido(10);
+    final b = pedido(30);
+    valor(a, 10);
+    valor(b, 30);
+    expect(n.aplicarSaldoAFavor(d, b), 10); // de A a B
+    valor(a, 30);
+    valor(b, 10);
+    // B no puede devolverle a A el saldo que salió de A.
+    expect(n.aplicarSaldoAFavor(d, a), 0);
+    valor(a, 20);
+    // Las cuentas siempre cuadran: dinero recibido − valor de los pedidos =
+    // saldo a favor − lo que se debe en esos pedidos.
+    final dinero = n.pagos
+        .where((x) => x.forma != FormaPago.saldoFavor)
+        .fold(0.0, (t, x) => t + x.monto);
+    expect(
+      n.saldoAFavorDe(c.id) - n.saldoDe(a) - n.saldoDe(b),
+      closeTo(dinero - a.valor - b.valor, 0.001),
+    );
+  });
 }

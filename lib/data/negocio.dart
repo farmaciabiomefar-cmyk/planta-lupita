@@ -871,25 +871,58 @@ class Negocio {
           )
           .toList();
 
+  /// true si [p] recibió saldo a favor que salió (directa o
+  /// indirectamente) de [origenId]: usarlo para pagar a [origenId] haría
+  /// un círculo y el dinero se contaría mal.
+  bool _recibioDe(Pedido p, String origenId, Set<String> visitados) {
+    if (!visitados.add(p.id)) return false;
+    for (final x in pagos) {
+      if (x.pedidoId != p.id ||
+          x.forma != FormaPago.saldoFavor ||
+          x.origenId == null) {
+        continue;
+      }
+      if (x.origenId == origenId) return true;
+      final o = pedido(x.origenId!);
+      if (o != null && _recibioDe(o, origenId, visitados)) return true;
+    }
+    return false;
+  }
+
+  /// Pedidos del cliente cuyo saldo a favor sí se puede usar para pagar
+  /// [destino] (sin círculos), del más antiguo al más nuevo.
+  List<Pedido> _origenesPara(Pedido destino) =>
+      pedidos
+          .where(
+            (p) =>
+                p.clienteId == destino.clienteId &&
+                p.id != destino.id &&
+                !_recibioDe(p, destino.id, {}) &&
+                excedenteDe(p) > 0,
+          )
+          .toList()
+        ..sort((a, b) {
+          final f = a.fecha.compareTo(b.fecha);
+          return f != 0 ? f : a.numero.compareTo(b.numero);
+        });
+
+  /// Cuánto saldo a favor del cliente se descontaría de [destino] ahora
+  /// (lo mismo que haría [aplicarSaldoAFavor]).
+  double saldoAFavorPara(Pedido destino) {
+    final disponible = redondear(
+      _origenesPara(destino).fold(0.0, (t, p) => t + excedenteDe(p)),
+    );
+    final saldo = saldoDe(destino);
+    return disponible < saldo ? disponible : saldo;
+  }
+
   /// Usa el saldo a favor del cliente para pagar [destino], empezando por el
   /// más antiguo. Devuelve cuánto se descontó.
   double aplicarSaldoAFavor(String por, Pedido destino) {
     _noAnulado(destino);
     var falta = saldoDe(destino);
     if (falta <= 0) return 0;
-    final origenes =
-        pedidos
-            .where(
-              (p) =>
-                  p.clienteId == destino.clienteId &&
-                  p.id != destino.id &&
-                  excedenteDe(p) > 0,
-            )
-            .toList()
-          ..sort((a, b) {
-            final f = a.fecha.compareTo(b.fecha);
-            return f != 0 ? f : a.numero.compareTo(b.numero);
-          });
+    final origenes = _origenesPara(destino);
     var total = 0.0;
     for (final o in origenes) {
       if (falta <= 0) break;
