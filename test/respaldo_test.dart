@@ -70,6 +70,10 @@ void main() {
     expect(adm.saldoDe(pb), 0);
     expect(adm.cliente(nuevo.id)?.nombre, 'Tienda Nueva');
     expect(adm.historial.last.que, contains('Respaldo SMS recuperado'));
+    // El historial del teléfono (quién cobró, qué cambió) también llega.
+    for (final h in tel.historial) {
+      expect(adm.historial.any((x) => x.id == h.id), isTrue, reason: h.que);
+    }
 
     // Aplicarlo dos veces no duplica el cobro.
     adm.recuperarRespaldo(d, r.quien, r.docs);
@@ -86,6 +90,16 @@ void main() {
       throwsFormatException,
     );
     expect(() => leerRespaldo('hola'), throwsFormatException);
+
+    // Un equipo al que le falta la base de un pedido (aún no lo bajó) no
+    // aplica nada: ni la entrega ni el cobro, y se puede reintentar.
+    final viejo = Negocio.inicial();
+    final antesViejo = viejo.serializar();
+    expect(
+      () => viejo.recuperarRespaldo(viejo.usuarios.first.id, 'R', r.docs),
+      throwsFormatException,
+    );
+    expect(viejo.serializar(), antesViejo);
     expect(puedeRecuperarRespaldo(adm.usuario(d)), isTrue);
     expect(puedeRecuperarRespaldo(adm.usuario(rep.id)), isFalse);
   });

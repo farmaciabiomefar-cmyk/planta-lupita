@@ -1260,7 +1260,8 @@ class Negocio {
 
   /// Aplica el respaldo por SMS de otro equipo (ver respaldo.dart): los
   /// mismos campos que ese equipo no alcanzó a enviar. Devuelve cuántos
-  /// registros se aplicaron; los que no se pueden leer se saltan.
+  /// registros se aplicaron. Lanza [FormatException] sin cambiar nada si
+  /// alguno no se puede aplicar.
   /// Si el equipo original reaparece y envía lo suyo, son los mismos
   /// valores: no se duplica nada (los registros conservan su id).
   int recuperarRespaldo(
@@ -1268,16 +1269,15 @@ class Negocio {
     String deQuien,
     Map<String, Map<String, Object?>> docs,
   ) {
-    var aplicados = 0;
-    final saltados = <String>[];
     // Primero lo que otros registros usan: clientes antes que pedidos,
-    // pedidos antes que pagos.
+    // pedidos antes que pagos; el historial al final.
     const orden = [
       'clientes',
       'proveedores',
       'movimientos',
       'pedidos',
       'pagos',
+      'historial',
     ];
     final claves = docs.keys.toList()
       ..sort(
@@ -1285,26 +1285,43 @@ class Negocio {
             .indexOf(a.split('/').first)
             .compareTo(orden.indexOf(b.split('/').first)),
       );
+    // Todo o nada: se prueba en una copia. Si a este equipo le falta la
+    // base de algún registro (por ejemplo, un pedido que aún no bajó del
+    // servidor y del que el respaldo trae solo lo cambiado), no se aplica
+    // nada y el respaldo se puede volver a intentar después.
+    final prueba = Negocio.desdeJson(serializar());
+    final faltan = <String>[];
     for (final clave in claves) {
       final p = clave.split('/');
       if (p.length != 2 || !orden.contains(p[0])) {
-        saltados.add(clave);
+        faltan.add(clave);
         continue;
       }
-      final unido = <String, dynamic>{...?documento(clave), ...docs[clave]!};
       try {
-        aplicarRemoto(p[0], p[1], unido);
-        aplicados++;
+        prueba.aplicarRemoto(p[0], p[1], {
+          ...?prueba.documento(clave),
+          ...docs[clave]!,
+        });
       } catch (_) {
-        saltados.add(clave);
+        faltan.add(clave);
       }
+    }
+    if (faltan.isNotEmpty) {
+      throw FormatException(
+        'A este equipo le faltan datos de ${faltan.length} registros del '
+        'respaldo. Conéctalo a internet, toca Actualizar y vuelve a '
+        'aplicarlo.',
+      );
+    }
+    for (final clave in claves) {
+      final p = clave.split('/');
+      aplicarRemoto(p[0], p[1], {...?documento(clave), ...docs[clave]!});
     }
     _anotar(
       por,
-      'Respaldo SMS recuperado de $deQuien: $aplicados registros'
-      '${saltados.isEmpty ? '' : ', ${saltados.length} no se pudieron leer'}',
+      'Respaldo SMS recuperado de $deQuien: ${claves.length} registros',
     );
-    return aplicados;
+    return claves.length;
   }
 
   /// Un documento por su clave "coleccion/id" (null si no existe).

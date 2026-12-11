@@ -12,15 +12,16 @@ import 'modelos.dart';
 import 'negocio.dart';
 import 'pendientes.dart';
 
-/// Colecciones que viajan en el respaldo. No van usuarios (llevan PINes) ni
-/// la configuración; el historial se omite para que el SMS sea corto (al
-/// recuperar se anota un solo registro con todo lo aplicado).
+/// Colecciones que viajan en el respaldo, en el orden en que se aplican.
+/// No van usuarios (llevan PINes) ni la configuración. El historial sí va
+/// completo: cada corrección con su valor anterior, el nuevo y quién.
 const coleccionesRespaldo = [
   'clientes',
   'proveedores',
   'movimientos',
   'pedidos',
   'pagos',
+  'historial',
 ];
 
 const _marca = 'LUPITA1.';
@@ -112,7 +113,9 @@ String? crearRespaldo(
   final c = cuando ?? DateTime.now();
   final lineas = [
     for (final e in docs.entries)
-      '- ${_describir(n, e.key, {for (final f in e.value.entries) _largo(f.key): f.value})}',
+      // El historial va en el código; no hace falta leerlo en el SMS.
+      if (!e.key.startsWith('historial/'))
+        '- ${_describir(n, e.key, {for (final f in e.value.entries) _largo(f.key): f.value})}',
   ];
   final codigo = base64Url
       .encode(
