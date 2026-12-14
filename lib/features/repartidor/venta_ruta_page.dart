@@ -8,7 +8,8 @@ import '../../data/modelos.dart';
 import '../dueno/clientes_page.dart';
 import 'entrega_page.dart';
 
-/// Venta en ruta de pollos sobrantes a un cliente sin pedido.
+/// Venta en ruta a un cliente sin pedido: pollos sobrantes, menudencia o
+/// ambas cosas.
 class VentaRutaPage extends StatefulWidget {
   const VentaRutaPage({super.key});
 
@@ -20,23 +21,40 @@ class _VentaRutaPageState extends State<VentaRutaPage> {
   String? _clienteId;
   final _pollos = TextEditingController();
   final _libras = TextEditingController();
+  final _menudencia = TextEditingController();
 
   @override
   void dispose() {
     _pollos.dispose();
     _libras.dispose();
+    _menudencia.dispose();
     super.dispose();
   }
 
   void _crear() {
-    final q = leerEntero(_pollos.text);
-    final libras = leerNumero(_libras.text);
-    if (_clienteId == null ||
-        q == null ||
-        q <= 0 ||
+    // Campos vacíos cuentan como 0: se puede vender solo menudencia.
+    final q = _pollos.text.trim().isEmpty ? 0 : leerEntero(_pollos.text);
+    final libras = leerOpcional(_libras.text);
+    final menudencia = leerOpcional(_menudencia.text);
+    if (_clienteId == null) {
+      aviso(context, 'Elige el cliente');
+      return;
+    }
+    if (q == null ||
+        q < 0 ||
         libras == null ||
-        libras <= 0) {
-      aviso(context, 'Elige el cliente y escribe pollos y peso');
+        libras < 0 ||
+        menudencia == null ||
+        menudencia < 0) {
+      aviso(context, 'Revisa los números');
+      return;
+    }
+    if (q == 0 && menudencia <= 0) {
+      aviso(context, 'Escribe los pollos o las libras de menudencia');
+      return;
+    }
+    if ((q > 0) != (libras > 0)) {
+      aviso(context, 'Escribe cuántos pollos y su peso');
       return;
     }
     final store = StoreScope.read(context);
@@ -68,7 +86,7 @@ class _VentaRutaPageState extends State<VentaRutaPage> {
         p,
         pollos: q,
         librasPollo: libras,
-        librasMenudencia: 0,
+        librasMenudencia: menudencia,
         repartidorId: store.uid,
       );
     });
@@ -94,7 +112,7 @@ class _VentaRutaPageState extends State<VentaRutaPage> {
         ? 0.0
         : valorPedido(
             librasPollo: redondear(leerNumero(_libras.text) ?? 0),
-            librasMenudencia: 0,
+            librasMenudencia: redondear(leerNumero(_menudencia.text) ?? 0),
             precioPollo: n.precios.polloPara(c.zona),
             precioMenudencia: n.precios.menudencia,
           );
@@ -104,7 +122,9 @@ class _VentaRutaPageState extends State<VentaRutaPage> {
         padding: const EdgeInsets.all(16),
         children: [
           const Text(
-            'Para vender pollos sobrantes a un cliente que no hizo pedido.',
+            'Para vender pollos sobrantes o menudencia a un cliente que no '
+            'hizo pedido. Si solo vende menudencia, deja vacíos pollos y '
+            'peso.',
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
@@ -140,7 +160,14 @@ class _VentaRutaPageState extends State<VentaRutaPage> {
           const SizedBox(height: 12),
           CampoNumero(
             controller: _libras,
-            etiqueta: 'Peso',
+            etiqueta: 'Peso del pollo',
+            sufijo: 'lb',
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 12),
+          CampoNumero(
+            controller: _menudencia,
+            etiqueta: 'Menudencia',
             sufijo: 'lb',
             onChanged: (_) => setState(() {}),
           ),
