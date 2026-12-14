@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/ayudas.dart';
 import '../../app/formato.dart';
 import '../../app/store.dart';
 import '../../app/widgets.dart';
@@ -94,7 +95,10 @@ class _ResumenDiaPageState extends State<ResumenDiaPage> {
         ? fechaCorta(desde)
         : '${fechaCorta(desde)} – ${fechaCorta(hasta)}';
     return Scaffold(
-      appBar: AppBar(title: Text('Resumen · $titulo')),
+      appBar: AppBar(
+        title: Text('Resumen · $titulo'),
+        actions: const [BotonAyuda('Resumen de entregas', ayudaResumen)],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [

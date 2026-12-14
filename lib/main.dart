@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'app/actualizacion.dart';
 import 'app/aviso_sin_enviar.dart';
 import 'app/store.dart';
+import 'app/tema.dart';
 import 'features/auth/cambiar_pin_page.dart';
 import 'features/auth/conectar_page.dart';
 import 'features/auth/login_page.dart';
@@ -29,10 +30,7 @@ class PlantaLupitaApp extends StatelessWidget {
     return MaterialApp(
       title: 'Planta Lupita',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFC62828)),
-        useMaterial3: true,
-      ),
+      theme: temaFacil(),
       home: const _Raiz(),
       builder: (context, child) => AvisoSinEnviar(
         child: AvisoActualizacion(child: child ?? const SizedBox()),

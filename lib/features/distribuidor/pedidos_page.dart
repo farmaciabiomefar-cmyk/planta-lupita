@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/ayudas.dart';
 import '../../app/sellos.dart';
 import '../../app/formato.dart';
 import '../../app/store.dart';
@@ -43,6 +44,7 @@ class _PedidosPageState extends State<PedidosPage> {
       appBar: AppBar(
         title: Text('Pedidos · ${fechaCorta(_fecha)}'),
         actions: [
+          const BotonAyuda('Pedidos y reparto', ayudaPedidos),
           IconButton(
             onPressed: _elegirFecha,
             icon: const Icon(Icons.calendar_month),

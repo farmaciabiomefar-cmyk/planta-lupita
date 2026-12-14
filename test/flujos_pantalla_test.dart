@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planta_lupita/app/store.dart';
 import 'package:planta_lupita/data/modelos.dart';
+import 'package:planta_lupita/features/inicio/inicio_page.dart';
 import 'package:planta_lupita/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -27,6 +28,7 @@ Future<void> _escribir(WidgetTester t, String etiqueta, String texto) async {
 }
 
 Future<void> _tocar(WidgetTester t, String texto) async {
+  await _sinMensajes(t);
   final boton = find.text(texto).last;
   await t.ensureVisible(boton);
   await t.pumpAndSettle();
@@ -43,9 +45,19 @@ Future<void> _tocarPrimera(WidgetTester t, String texto) async {
   await t.pumpAndSettle();
 }
 
+/// Quita los mensajes de abajo (duran 6 s) para que no tapen botones.
+Future<void> _sinMensajes(WidgetTester t) async {
+  for (final m in find.byType(ScaffoldMessenger).evaluate()) {
+    final estado = (m as StatefulElement).state as ScaffoldMessengerState;
+    estado.removeCurrentSnackBar();
+  }
+  await t.pumpAndSettle();
+}
+
 Future<void> _abrir(WidgetTester t, String apartado) async {
+  await _sinMensajes(t);
   final tarjeta = find.descendant(
-    of: find.byType(GridView),
+    of: find.byKey(menuInicio),
     matching: find.text(apartado),
   );
   await t.scrollUntilVisible(
@@ -53,11 +65,13 @@ Future<void> _abrir(WidgetTester t, String apartado) async {
     200,
     scrollable: find
         .descendant(
-          of: find.byType(GridView),
+          of: find.byKey(menuInicio),
           matching: find.byType(Scrollable),
         )
         .first,
   );
+  await t.ensureVisible(tarjeta);
+  await t.pumpAndSettle();
   await t.tap(tarjeta);
   await t.pumpAndSettle();
 }

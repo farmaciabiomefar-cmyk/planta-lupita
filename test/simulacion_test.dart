@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planta_lupita/app/store.dart';
 import 'package:planta_lupita/data/modelos.dart';
+import 'package:planta_lupita/features/inicio/inicio_page.dart';
 import 'package:planta_lupita/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -71,11 +72,11 @@ const _menus = {
 /// Busca un apartado en el menú (desplazándose si hace falta) y lo abre.
 Future<void> _abrirApartado(WidgetTester t, String titulo) async {
   final tarjeta = find.descendant(
-    of: find.byType(GridView),
+    of: find.byKey(menuInicio),
     matching: find.text(titulo),
   );
   final menu = find
-      .descendant(of: find.byType(GridView), matching: find.byType(Scrollable))
+      .descendant(of: find.byKey(menuInicio), matching: find.byType(Scrollable))
       .first;
   // Siempre desde arriba del menú y hacia abajo.
   t.state<ScrollableState>(menu).position.jumpTo(0);
@@ -85,7 +86,24 @@ Future<void> _abrirApartado(WidgetTester t, String titulo) async {
   await t.pumpAndSettle();
   await t.tap(tarjeta);
   await t.pumpAndSettle();
-  expect(find.byType(GridView), findsNothing, reason: 'No abrió $titulo');
+  expect(find.byKey(menuInicio), findsNothing, reason: 'No abrió $titulo');
+}
+
+/// Desplaza la lista principal de la pantalla hasta ver [texto] y lo toca.
+Future<void> _bajarYTocar(WidgetTester t, String texto) async {
+  final f = find.text(texto);
+  await t.scrollUntilVisible(
+    f,
+    200,
+    scrollable: find
+        .byWidgetPredicate(
+          (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+        )
+        .last,
+  );
+  await t.pumpAndSettle();
+  await t.tap(f.first);
+  await t.pumpAndSettle();
 }
 
 void main() {
@@ -113,7 +131,7 @@ void main() {
         final menu = _menus[rol]!;
         // Abre uno por uno todos los apartados del menú del perfil.
         final tarjetas = find.descendant(
-          of: find.byType(GridView),
+          of: find.byKey(menuInicio),
           matching: find.byType(InkWell),
         );
         expect(tarjetas, findsWidgets);
@@ -126,8 +144,7 @@ void main() {
         // Detalles de un pedido con datos reales.
         if (abiertos.contains('Pedidos y reparto')) {
           await _abrirApartado(t, 'Pedidos y reparto');
-          await t.tap(find.text('Doña Lupe').first);
-          await t.pumpAndSettle();
+          await _bajarYTocar(t, 'Doña Lupe');
           expect(find.text('Pedido #1'), findsOneWidget);
           await t.tap(find.byTooltip('Etiqueta'));
           await t.pumpAndSettle();
@@ -137,8 +154,7 @@ void main() {
         }
         if (abiertos.contains('Entregas')) {
           await _abrirApartado(t, 'Entregas');
-          await t.tap(find.text('Doña Lupe').first);
-          await t.pumpAndSettle();
+          await _bajarYTocar(t, 'Doña Lupe');
           expect(find.textContaining('Doña Lupe'), findsWidgets);
           await _volver(t);
           await _volver(t);

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/ayudas.dart';
 import '../../app/sellos.dart';
 import '../../app/formato.dart';
 import '../../app/store.dart';
@@ -19,7 +20,10 @@ class SobrantesPage extends StatelessWidget {
         .where((m) => m.tipo == TipoMovimiento.sobrante && m.fecha == f)
         .toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('Sobrantes de hoy')),
+      appBar: AppBar(
+        title: const Text('Sobrantes de hoy'),
+        actions: const [BotonAyuda('Sobrantes', ayudaSobrantes)],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [

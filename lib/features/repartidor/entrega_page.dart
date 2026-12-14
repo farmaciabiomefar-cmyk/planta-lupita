@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/ayudas.dart';
 import '../../app/sellos.dart';
 import '../../app/anular.dart';
 import '../../app/formato.dart';
@@ -296,7 +297,10 @@ class _EntregaPageState extends State<EntregaPage> {
     final t = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text('Entrega #${n.numeroDe(p)}')),
+      appBar: AppBar(
+        title: Text('Entrega #${n.numeroDe(p)}'),
+        actions: const [BotonAyuda('Cómo entregar y cobrar', ayudaEntrega)],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

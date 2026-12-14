@@ -27,7 +27,30 @@ class _Modulo {
   final String titulo;
   final IconData icono;
   final Widget Function() pagina;
+
+  /// Una línea sencilla que explica para qué sirve.
+  String get ayuda => _ayudas[titulo] ?? '';
 }
+
+const _ayudas = {
+  'Panel del día': 'Cómo va el día: pollos, pedidos y dinero',
+  'Pedidos y reparto': 'Anotar pedidos, pesar y asignar repartidor',
+  'Entregas': 'Mis entregas de hoy: entregar y cobrar',
+  'Venta en ruta': 'Vender a alguien que no hizo pedido',
+  'Resumen de entregas': 'Cuánto se entregó y cobró hoy',
+  'Pollos vivos y faenamiento': 'Pollos que llegan, se mueren y se pelan',
+  'Carga al camión': 'Anotar cuántos pollos suben al camión',
+  'Sobrantes': 'Pollos que sobraron: vender o refrigerar',
+  'Cobranza': 'Quién debe y avisarles por WhatsApp',
+  'Reportes': 'Ventas y cobros por fecha',
+  'Clientes': 'Ver, agregar o corregir clientes',
+  'Proveedores': 'Quién nos vende los pollos vivos',
+  'Usuarios': 'Personas que usan la app y sus PIN',
+  'Precios': 'Precio de la libra de pollo y menudencia',
+  'Ajustes': 'Nombre de la planta e impresora',
+  'Historial de cambios': 'Todo lo que se hizo, quién y cuándo',
+  'Mantenimiento': 'Herramientas para arreglar el sistema',
+};
 
 final _panel = _Modulo(
   'Panel del día',
@@ -141,6 +164,9 @@ List<_Modulo> _modulosDe(Rol rol) => switch (rol) {
   Rol.repartidor => [_entregas, _ventaRuta, _resumen],
 };
 
+/// Lista de opciones del inicio (la usan las pruebas para encontrarla).
+const menuInicio = Key('menu-inicio');
+
 class InicioPage extends StatelessWidget {
   const InicioPage({super.key});
 
@@ -149,73 +175,88 @@ class InicioPage extends StatelessWidget {
     final store = StoreScope.of(context);
     final u = store.actual!;
     final modulos = _modulosDe(u.rol);
+    final colores = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              store.negocio.ajustes.nombrePlanta,
-              overflow: TextOverflow.ellipsis,
-            ),
-            Text(
-              '${u.nombre} · ${u.rol.nombre}',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ],
-        ),
-        actions: [
-          const _EstadoSync(),
-          IconButton(
-            tooltip: 'Actualizar app y datos',
-            icon: const Icon(Icons.sync),
-            onPressed: () => actualizarTodo(context),
-          ),
-          IconButton(
-            tooltip: 'Salir',
-            icon: const Icon(Icons.logout),
-            onPressed: store.salir,
-          ),
-        ],
+        title: Text('Hola, ${u.nombre}', overflow: TextOverflow.ellipsis),
       ),
-      body: GridView.extent(
-        maxCrossAxisExtent: 220,
-        padding: const EdgeInsets.all(12),
-        mainAxisSpacing: 8,
-        crossAxisSpacing: 8,
-        childAspectRatio: 1.1,
+      body: ListView(
+        key: menuInicio,
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
         children: [
+          const _EstadoSync(),
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+            child: Text(
+              '¿Qué vas a hacer? Toca una opción',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+          ),
           for (final m in modulos)
-            Card(
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: () =>
-                    Navigator.of(context)
-                        .push(MaterialPageRoute(builder: (_) => m.pagina())),
-                child: Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        m.icono,
-                        size: 32,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                      const SizedBox(height: 6),
-                      Flexible(
-                        child: Text(
-                          m.titulo,
-                          textAlign: TextAlign.center,
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Card(
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () =>
+                      Navigator.of(context)
+                          .push(MaterialPageRoute(builder: (_) => m.pagina())),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 16,
+                    ),
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 28,
+                          backgroundColor: colores.primaryContainer,
+                          child: Icon(
+                            m.icono,
+                            size: 32,
+                            color: colores.onPrimaryContainer,
+                          ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                m.titulo,
+                                style: const TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              if (m.ayuda.isNotEmpty)
+                                Text(
+                                  m.ayuda,
+                                  style: const TextStyle(fontSize: 16),
+                                ),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.chevron_right, color: colores.primary),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () => actualizarTodo(context),
+            icon: const Icon(Icons.sync),
+            label: const Text('Actualizar app y datos'),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: store.salir,
+            icon: const Icon(Icons.logout),
+            label: const Text('Salir'),
+          ),
         ],
       ),
     );
@@ -230,43 +271,73 @@ class _EstadoSync extends StatelessWidget {
     final store = StoreScope.of(context);
     final conectado = store.servidorConfigurado;
     final error = store.errorSync;
-    if (store.errorGuardado != null) {
-      return Tooltip(
-        message: store.errorGuardado!,
-        child: const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 4),
-          child: Chip(
-            avatar: Icon(Icons.error, size: 18, color: Colors.red),
-            label: Text('No se guarda en el equipo'),
-          ),
-        ),
-      );
-    }
-    final texto = !conectado
-        ? 'Modo local'
+    final (
+      Color fondo,
+      IconData icono,
+      String titulo,
+      String detalle,
+    ) = store.errorGuardado != null
+        ? (
+            Colors.red.shade100,
+            Icons.error,
+            'No se guarda en el equipo',
+            'Avisa a la persona de mantenimiento.',
+          )
+        : !conectado
+        ? (
+            Colors.blueGrey.shade100,
+            Icons.phone_android,
+            'Modo local',
+            'Los datos se guardan solo en este equipo.',
+          )
         : error != null
-        ? 'Sin sincronizar'
+        ? (
+            Colors.orange.shade100,
+            Icons.cloud_off,
+            'Sin sincronizar',
+            'Busca señal o WiFi y toca "Actualizar app y datos".',
+          )
         : store.porEnviar == 0
-        ? 'Todo enviado'
-        : '${store.porEnviar} por enviar';
-    return Tooltip(
-      message: !conectado
-          ? 'Los datos se guardan solo en este equipo.'
-          : error ?? 'Se sincroniza solo cuando hay datos o WiFi.',
+        ? (
+            Colors.green.shade100,
+            Icons.cloud_done,
+            'Todo enviado',
+            'Todo está guardado y llegó a la planta.',
+          )
+        : (
+            Colors.amber.shade100,
+            Icons.cloud_upload,
+            '${store.porEnviar} por enviar',
+            'Están guardados aquí y se envían solos al tener señal.',
+          );
+    return Card(
+      color: fondo,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: Chip(
-          avatar: Icon(
-            !conectado
-                ? Icons.phone_android
-                : error != null
-                ? Icons.cloud_off
-                : store.porEnviar == 0
-                ? Icons.cloud_done
-                : Icons.cloud_upload,
-            size: 18,
-          ),
-          label: Text(texto),
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            Icon(icono, size: 36, color: Colors.black87),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    titulo,
+                    style: const TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.black87,
+                    ),
+                  ),
+                  Text(
+                    detalle,
+                    style: const TextStyle(fontSize: 16, color: Colors.black87),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

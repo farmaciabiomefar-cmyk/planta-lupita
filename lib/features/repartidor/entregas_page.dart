@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/ayudas.dart';
 import '../../app/sellos.dart';
 import '../../app/formato.dart';
 import '../../app/store.dart';
@@ -50,7 +51,10 @@ class _EntregasPageState extends State<EntregasPage> {
         .where((p) => p.entregado && n.saldoDe(p) > 0)
         .length;
     return Scaffold(
-      appBar: AppBar(title: Text(esRepartidor ? 'Mis entregas' : 'Entregas')),
+      appBar: AppBar(
+        title: Text(esRepartidor ? 'Mis entregas' : 'Entregas'),
+        actions: const [BotonAyuda('Cómo entregar', ayudaEntregas)],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
