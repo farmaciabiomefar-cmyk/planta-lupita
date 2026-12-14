@@ -96,7 +96,7 @@ class DatoIcono extends StatelessWidget {
     children: [
       Icon(icono, size: 20, color: Colors.black54),
       const SizedBox(width: 4),
-      Text(texto, style: const TextStyle(fontSize: 16)),
+      Flexible(child: Text(texto, style: const TextStyle(fontSize: 16))),
     ],
   );
 }

@@ -177,7 +177,8 @@ void main() {
     await _como(t, store, rep);
     await _abrir(t, 'Entregas');
     // La entrega anterior sigue en la lista por su vuelto pendiente.
-    expect(find.text('Doña Lupe'), findsNWidgets(2));
+    // (la segunda puede quedar más abajo de la pantalla)
+    expect(find.text('Doña Lupe', skipOffstage: false), findsNWidgets(2));
     await _tocarPrimera(t, 'Doña Lupe');
     expect(find.text('−\$1.50'), findsOneWidget);
     expect(find.text('\$18.50'), findsOneWidget);
