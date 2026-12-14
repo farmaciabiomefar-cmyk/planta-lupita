@@ -4,6 +4,7 @@ import '../../app/ayudas.dart';
 import '../../app/sellos.dart';
 import '../../app/anular.dart';
 import '../../app/formato.dart';
+import '../../app/graficos.dart';
 import '../../app/store.dart';
 import '../../app/widgets.dart';
 import '../../core/calculos.dart';
@@ -332,14 +333,38 @@ class _EntregaPageState extends State<EntregaPage> {
                     _fila('Pagado', dinero(n.pagadoDe(p))),
                     if (favor > 0)
                       _fila('Saldo a favor del cliente', '−${dinero(favor)}'),
-                    const Divider(),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text('Por cobrar', style: t.titleMedium),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: (saldo > 0 ? naranja : verde).withValues(
+                          alpha: 0.12,
                         ),
-                        Text(dinero(saldo), style: t.headlineSmall),
-                      ],
+                        border: Border.all(
+                          color: saldo > 0 ? naranja : verde,
+                          width: 2,
+                        ),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            saldo > 0 ? Icons.payments : Icons.check_circle,
+                            color: saldo > 0 ? naranja : verde,
+                            size: 32,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text('Por cobrar', style: t.titleMedium),
+                          ),
+                          Text(
+                            dinero(saldo),
+                            style: t.headlineSmall?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                     if (p.entregado)
                       Padding(
@@ -468,6 +493,7 @@ class _EntregaPageState extends State<EntregaPage> {
                 const SizedBox(height: 12),
                 FilledButton.icon(
                   onPressed: () => _cobrar(p),
+                  style: botonDeColor(verde),
                   icon: const Icon(Icons.payments),
                   label: Text(
                     p.entregado ? 'Registrar pago' : 'Entregar y cobrar',
@@ -475,8 +501,9 @@ class _EntregaPageState extends State<EntregaPage> {
                 ),
                 if (!p.entregado) ...[
                   const SizedBox(height: 8),
-                  OutlinedButton.icon(
+                  FilledButton.icon(
                     onPressed: () => _pendiente(p),
+                    style: botonDeColor(naranja),
                     icon: const Icon(Icons.schedule),
                     label: const Text('Entregar y dejar pendiente'),
                   ),
@@ -499,6 +526,7 @@ class _EntregaPageState extends State<EntregaPage> {
                     });
                     aviso(context, 'Entregado · pagado');
                   },
+                  style: botonDeColor(verde),
                   icon: const Icon(Icons.check_circle),
                   label: const Text('Marcar como entregado'),
                 ),
@@ -564,12 +592,28 @@ class _EntregaPageState extends State<EntregaPage> {
     );
   }
 
+  static const _iconos = {
+    'Pollos': Icons.egg_alt,
+    'Peso': Icons.scale,
+    'Peso original': Icons.history,
+    'Menudencia': Icons.restaurant,
+    'Precio': Icons.sell,
+    'Valor': Icons.receipt,
+    'Pagado': Icons.payments,
+    'Saldo a favor del cliente': Icons.savings,
+  };
+
   Widget _fila(String a, String b) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 2),
+    padding: const EdgeInsets.symmetric(vertical: 4),
     child: Row(
       children: [
-        Expanded(child: Text(a)),
-        Text(b),
+        Icon(_iconos[a] ?? Icons.circle, size: 22, color: Colors.black54),
+        const SizedBox(width: 8),
+        Expanded(child: Text(a, style: const TextStyle(fontSize: 17))),
+        Text(
+          b,
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+        ),
       ],
     ),
   );
