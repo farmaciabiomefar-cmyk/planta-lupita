@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/ayudas.dart';
 import '../../app/anular.dart';
 import '../../app/formato.dart';
 import '../../app/store.dart';
@@ -121,6 +122,7 @@ class _RepartoPageState extends State<RepartoPage> {
       appBar: AppBar(
         title: Text('Pedido #${n.numeroDe(p)}'),
         actions: [
+          const BotonAyuda('Pesar y asignar', ayudaReparto),
           IconButton(
             tooltip: 'Etiqueta',
             icon: const Icon(Icons.qr_code_2),

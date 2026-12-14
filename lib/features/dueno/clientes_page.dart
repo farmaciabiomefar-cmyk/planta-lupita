@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/ayudas.dart';
 import '../../app/sellos.dart';
 import '../../app/formato.dart';
 import '../../app/store.dart';
@@ -34,6 +35,7 @@ class _ClientesPageState extends State<ClientesPage> {
       appBar: AppBar(
         title: const Text('Clientes'),
         actions: [
+          const BotonAyuda('Clientes', ayudaClientes),
           IconButton(
             tooltip: 'Importar lista',
             icon: const Icon(Icons.upload_file),

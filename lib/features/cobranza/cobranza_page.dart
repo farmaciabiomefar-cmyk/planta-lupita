@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../app/ayudas.dart';
 import '../../app/formato.dart';
 import '../../app/store.dart';
 import '../../app/widgets.dart';
@@ -39,7 +40,10 @@ class _CobranzaPageState extends State<CobranzaPage> {
     final debeVuelto = vueltos.fold(0.0, (s, p) => s + n.excedenteDe(p));
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Cobranza')),
+      appBar: AppBar(
+        title: const Text('Cobranza'),
+        actions: const [BotonAyuda('Cobranza', ayudaCobranza)],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/ayudas.dart';
 import '../../app/sellos.dart';
 import '../../app/formato.dart';
 import '../../app/store.dart';
@@ -27,7 +28,10 @@ class PollosVivosPage extends StatelessWidget {
         .reversed
         .toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('Pollos vivos y faenamiento')),
+      appBar: AppBar(
+        title: const Text('Pollos vivos y faenamiento'),
+        actions: const [BotonAyuda('Pollos vivos', ayudaPollosVivos)],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [

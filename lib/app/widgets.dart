@@ -161,3 +161,65 @@ class Vacio extends StatelessWidget {
     ),
   );
 }
+
+/// Botón "Ayuda" para la barra de arriba: abre los pasos de la pantalla en
+/// palabras sencillas, con letra grande.
+class BotonAyuda extends StatelessWidget {
+  const BotonAyuda(this.titulo, this.pasos, {super.key});
+
+  final String titulo;
+  final List<String> pasos;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).appBarTheme.foregroundColor;
+    return TextButton.icon(
+      style: TextButton.styleFrom(foregroundColor: color),
+      onPressed: () => showDialog<void>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(titulo),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var i = 0; i < pasos.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        CircleAvatar(
+                          radius: 15,
+                          child: Text(
+                            '${i + 1}',
+                            style: const TextStyle(fontSize: 16),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            pasos[i],
+                            style: const TextStyle(fontSize: 18),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.pop(c),
+              child: const Text('Entendido'),
+            ),
+          ],
+        ),
+      ),
+      icon: const Icon(Icons.help_outline),
+      label: const Text('Ayuda'),
+    );
+  }
+}

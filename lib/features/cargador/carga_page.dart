@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/ayudas.dart';
 import '../../app/sellos.dart';
 import '../../app/store.dart';
 import '../../app/widgets.dart';
@@ -54,7 +55,10 @@ class _CargaPageState extends State<CargaPage> {
         .toList();
     final t = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Carga al camión')),
+      appBar: AppBar(
+        title: const Text('Carga al camión'),
+        actions: const [BotonAyuda('Cómo contar la carga', ayudaCarga)],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

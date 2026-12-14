@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/ayudas.dart';
 import '../../app/formato.dart';
 import '../../app/store.dart';
 import '../../app/widgets.dart';
@@ -99,7 +100,10 @@ class _VentaRutaPageState extends State<VentaRutaPage> {
             precioMenudencia: n.precios.menudencia,
           );
     return Scaffold(
-      appBar: AppBar(title: const Text('Venta en ruta')),
+      appBar: AppBar(
+        title: const Text('Venta en ruta'),
+        actions: const [BotonAyuda('Venta en ruta', ayudaVentaRuta)],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
