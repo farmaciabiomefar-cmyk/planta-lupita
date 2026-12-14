@@ -89,8 +89,9 @@ Future<void> _abrirApartado(WidgetTester t, String titulo) async {
   expect(find.byKey(menuInicio), findsNothing, reason: 'No abrió $titulo');
 }
 
-/// Desplaza la lista principal de la pantalla hasta ver [f] y lo toca.
-Future<void> _bajarYTocar(WidgetTester t, Finder f) async {
+/// Desplaza la lista principal de la pantalla hasta ver [texto] y lo toca.
+Future<void> _bajarYTocar(WidgetTester t, String texto) async {
+  final f = find.text(texto);
   await t.scrollUntilVisible(
     f,
     200,
@@ -101,7 +102,7 @@ Future<void> _bajarYTocar(WidgetTester t, Finder f) async {
         .last,
   );
   await t.pumpAndSettle();
-  await t.tap(f);
+  await t.tap(f.first);
   await t.pumpAndSettle();
 }
 
@@ -143,7 +144,7 @@ void main() {
         // Detalles de un pedido con datos reales.
         if (abiertos.contains('Pedidos y reparto')) {
           await _abrirApartado(t, 'Pedidos y reparto');
-          await _bajarYTocar(t, find.text('Doña Lupe').first);
+          await _bajarYTocar(t, 'Doña Lupe');
           expect(find.text('Pedido #1'), findsOneWidget);
           await t.tap(find.byTooltip('Etiqueta'));
           await t.pumpAndSettle();
@@ -153,7 +154,7 @@ void main() {
         }
         if (abiertos.contains('Entregas')) {
           await _abrirApartado(t, 'Entregas');
-          await _bajarYTocar(t, find.text('Doña Lupe').first);
+          await _bajarYTocar(t, 'Doña Lupe');
           expect(find.textContaining('Doña Lupe'), findsWidgets);
           await _volver(t);
           await _volver(t);
