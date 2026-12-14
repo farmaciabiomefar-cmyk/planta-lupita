@@ -107,29 +107,24 @@ class _MantenimientoPageState extends State<MantenimientoPage> {
           ),
           const Titulo('Usuarios'),
           for (final u in n.usuarios)
-            ListTile(
-              leading: CircleAvatar(
-                backgroundColor: u.activo ? colorDeRol(u.rol) : Colors.grey,
-                child: Icon(
-                  u.activo ? iconoDeRol(u.rol) : Icons.person_off,
-                  color: Colors.white,
-                ),
+            Fila(
+              icono: u.activo ? iconoDeRol(u.rol) : Icons.person_off,
+              color: u.activo ? colorDeRol(u.rol) : Colors.grey,
+              titulo: u.nombre,
+              detalle: conSello(
+                [
+                  u.rol.nombre,
+                  if (n.debeCambiarPin(u)) 'debe cambiar PIN',
+                  if (!u.activo) 'desactivado',
+                ].join(' · '),
+                n,
+                u,
               ),
-              title: Text(u.nombre),
-              subtitle: Text(
-                conSello(
-                  [
-                    u.rol.nombre,
-                    if (n.debeCambiarPin(u)) 'debe cambiar PIN',
-                    if (!u.activo) 'desactivado',
-                  ].join(' · '),
-                  n,
-                  u,
-                ),
-              ),
-              trailing: u.id == store.uid
+              alFinal: u.id == store.uid
                   ? null
-                  : TextButton(
+                  : IconButton(
+                      tooltip: 'Restablecer PIN',
+                      icon: const Icon(Icons.lock_reset),
                       onPressed: () async {
                         if (await confirmar(
                           context,
@@ -153,7 +148,6 @@ class _MantenimientoPageState extends State<MantenimientoPage> {
                           }
                         }
                       },
-                      child: const Text('Restablecer PIN'),
                     ),
             ),
           const Titulo('Corregir o anular pedidos (incluso entregados)'),
