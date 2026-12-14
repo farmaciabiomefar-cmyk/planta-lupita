@@ -4,11 +4,7 @@ import 'package:flutter/material.dart';
 /// celular. Letra grande, botones grandes y altos, campos amplios, colores
 /// con buen contraste y mensajes que duran lo suficiente para leerlos.
 ThemeData temaFacil() {
-  final esquema = ColorScheme.fromSeed(
-    seedColor: const Color(0xFFC62828),
-    // Contraste más alto entre texto y fondo.
-    contrastLevel: 0.5,
-  );
+  final esquema = ColorScheme.fromSeed(seedColor: const Color(0xFFC62828));
   final base = ThemeData(colorScheme: esquema, useMaterial3: true);
   const alto = 58.0;
   const textoBoton = TextStyle(fontSize: 18, fontWeight: FontWeight.w600);

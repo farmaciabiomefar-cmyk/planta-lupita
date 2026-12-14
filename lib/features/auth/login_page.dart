@@ -47,6 +47,7 @@ class _LoginPageState extends State<LoginPage> {
     final store = StoreScope.of(context);
     final n = store.negocio;
     final t = Theme.of(context).textTheme;
+    final colores = Theme.of(context).colorScheme;
     final usuarios = n.usuarios.where((u) => u.activo).toList();
     final primerUso = n.usuarios.length == 1 && n.usuarios.first.pin == '1234';
     final elegido = n.usuario(_usuarioId);
@@ -87,38 +88,57 @@ class _LoginPageState extends State<LoginPage> {
                     for (final u in usuarios)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 10),
-                        child: FilledButton.tonal(
-                          onPressed: () => setState(() {
-                            _usuarioId = u.id;
-                            _pin.clear();
-                          }),
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size(64, 68),
-                            alignment: Alignment.centerLeft,
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(_icono(u.rol), size: 32),
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      u.nombre,
-                                      style: const TextStyle(fontSize: 20),
-                                    ),
-                                    Text(
-                                      u.rol.nombre,
-                                      style: const TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.normal,
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                        child: Card(
+                          margin: EdgeInsets.zero,
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: () => setState(() {
+                              _usuarioId = u.id;
+                              _pin.clear();
+                            }),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 14,
                               ),
-                            ],
+                              child: Row(
+                                children: [
+                                  CircleAvatar(
+                                    radius: 26,
+                                    backgroundColor: colores.primaryContainer,
+                                    child: Icon(
+                                      _icono(u.rol),
+                                      size: 30,
+                                      color: colores.onPrimaryContainer,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          u.nombre,
+                                          style: const TextStyle(
+                                            fontSize: 21,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        Text(
+                                          u.rol.nombre,
+                                          style: const TextStyle(fontSize: 16),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Icon(
+                                    Icons.chevron_right,
+                                    color: colores.primary,
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
                         ),
                       ),
