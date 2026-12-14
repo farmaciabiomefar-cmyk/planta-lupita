@@ -22,3 +22,4 @@ key.properties
 # Credenciales de servicio (nunca subir)
 *service-account*.json
 .firebase/
+capturas/
