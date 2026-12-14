@@ -44,6 +44,7 @@ class _EntregaPageState extends State<EntregaPage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (d) => AlertDialog(
+        icon: const Icon(Icons.scale, size: 44, color: Color(0xFF6D4C41)),
         title: const Text('Corregir peso'),
         content: CampoNumero(
           controller: c,
@@ -52,7 +53,7 @@ class _EntregaPageState extends State<EntregaPage> {
           autofocus: true,
         ),
         actions: [
-          TextButton(
+          OutlinedButton(
             onPressed: () => Navigator.pop(d, false),
             child: const Text('Cancelar'),
           ),
@@ -208,10 +209,12 @@ class _EntregaPageState extends State<EntregaPage> {
       context: context,
       builder: (d) => StatefulBuilder(
         builder: (d, set) => AlertDialog(
+          icon: const Icon(Icons.payments, size: 44, color: Color(0xFF2E7D32)),
           title: Text(
             'Cobrar pedido #${store.negocio.numeroDe(anterior)} (${fechaCorta(anterior.fecha)})',
           ),
           content: Column(
+            spacing: 14,
             mainAxisSize: MainAxisSize.min,
             children: [
               Text('Debe ${dinero(saldo)}'),
@@ -234,7 +237,7 @@ class _EntregaPageState extends State<EntregaPage> {
             ],
           ),
           actions: [
-            TextButton(
+            OutlinedButton(
               onPressed: () => Navigator.pop(d, false),
               child: const Text('Cancelar'),
             ),

@@ -89,6 +89,7 @@ class SobrantesPage extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
+        icon: const Icon(Icons.ac_unit, size: 44, color: Color(0xFF0277BD)),
         title: Text(
           destino == destinoVenta
               ? 'Publicar para venta'
@@ -101,7 +102,7 @@ class SobrantesPage extends StatelessWidget {
           autofocus: true,
         ),
         actions: [
-          TextButton(
+          OutlinedButton(
             onPressed: () => Navigator.pop(c, false),
             child: const Text('Cancelar'),
           ),

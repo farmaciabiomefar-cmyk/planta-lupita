@@ -131,8 +131,10 @@ Future<bool> anularPedido(BuildContext context, Pedido p) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (c) => AlertDialog(
+      icon: const Icon(Icons.block, size: 44, color: Color(0xFFC62828)),
       title: Text('Anular pedido #${store.negocio.numeroDe(p)}'),
       content: Column(
+        spacing: 14,
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
@@ -145,12 +147,13 @@ Future<bool> anularPedido(BuildContext context, Pedido p) async {
             autofocus: true,
             decoration: const InputDecoration(
               labelText: 'Motivo (obligatorio)',
+              prefixIcon: Icon(Icons.edit_note),
             ),
           ),
         ],
       ),
       actions: [
-        TextButton(
+        OutlinedButton(
           onPressed: () => Navigator.pop(c, false),
           child: const Text('Cancelar'),
         ),

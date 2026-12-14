@@ -78,20 +78,32 @@ class UsuariosPage extends StatelessWidget {
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, set) => AlertDialog(
+          icon: const Icon(
+            Icons.manage_accounts,
+            size: 44,
+            color: Color(0xFF455A64),
+          ),
           title: Text(u == null ? 'Nuevo usuario' : 'Editar usuario'),
           content: SingleChildScrollView(
             child: Column(
+              spacing: 14,
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextField(
                   controller: nombre,
-                  decoration: const InputDecoration(labelText: 'Nombre'),
+                  decoration: const InputDecoration(
+                    labelText: 'Nombre',
+                    prefixIcon: Icon(Icons.person),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<Rol>(
                   isExpanded: true,
                   initialValue: rol,
-                  decoration: const InputDecoration(labelText: 'Rol'),
+                  decoration: const InputDecoration(
+                    labelText: 'Rol',
+                    prefixIcon: Icon(Icons.badge),
+                  ),
                   items: [
                     for (final r in roles)
                       DropdownMenuItem(value: r, child: Text(r.nombre)),
@@ -105,6 +117,7 @@ class UsuariosPage extends StatelessWidget {
                     initialValue: zona,
                     decoration: const InputDecoration(
                       labelText: 'Zona de entregas',
+                      prefixIcon: Icon(Icons.place),
                     ),
                     items: [
                       for (final z in Zona.values)
@@ -119,6 +132,7 @@ class UsuariosPage extends StatelessWidget {
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(
                     labelText: 'PIN (4 a 6 números)',
+                    prefixIcon: Icon(Icons.lock),
                   ),
                 ),
                 if (u != null)
@@ -132,7 +146,7 @@ class UsuariosPage extends StatelessWidget {
             ),
           ),
           actions: [
-            TextButton(
+            OutlinedButton(
               onPressed: () => Navigator.pop(c, false),
               child: const Text('Cancelar'),
             ),

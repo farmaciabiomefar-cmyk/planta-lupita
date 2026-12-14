@@ -249,9 +249,15 @@ class _PedidosPageState extends State<PedidosPage> {
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, set) => AlertDialog(
+          icon: const Icon(
+            Icons.assignment,
+            size: 44,
+            color: Color(0xFF1565C0),
+          ),
           title: const Text('Nuevo pedido'),
           content: SingleChildScrollView(
             child: Column(
+              spacing: 14,
               mainAxisSize: MainAxisSize.min,
               children: [
                 DropdownButtonFormField<String>(
@@ -259,6 +265,7 @@ class _PedidosPageState extends State<PedidosPage> {
                   isExpanded: true,
                   decoration: const InputDecoration(
                     labelText: 'Cliente',
+                    prefixIcon: Icon(Icons.people),
                     hintText: 'Elige el cliente',
                   ),
                   items: [
@@ -287,7 +294,10 @@ class _PedidosPageState extends State<PedidosPage> {
                 DropdownButtonFormField<OrigenPedido>(
                   isExpanded: true,
                   initialValue: origen,
-                  decoration: const InputDecoration(labelText: 'Cómo pidió'),
+                  decoration: const InputDecoration(
+                    labelText: 'Cómo pidió',
+                    prefixIcon: Icon(Icons.call_received),
+                  ),
                   items: [
                     for (final o in [
                       OrigenPedido.whatsapp,
@@ -302,7 +312,7 @@ class _PedidosPageState extends State<PedidosPage> {
             ),
           ),
           actions: [
-            TextButton(
+            OutlinedButton(
               onPressed: () => Navigator.pop(c, false),
               child: const Text('Cancelar'),
             ),

@@ -26,6 +26,7 @@ Future<bool> confirmar(
   final r = await showDialog<bool>(
     context: context,
     builder: (c) => AlertDialog(
+      icon: const Icon(Icons.help_outline, size: 48, color: Color(0xFFE65100)),
       title: Text(titulo),
       content: Text(texto),
       actionsOverflowButtonSpacing: 10,
@@ -42,6 +43,21 @@ Future<bool> confirmar(
     ),
   );
   return r ?? false;
+}
+
+/// Ícono de un campo de números según lo que se escribe en él.
+IconData _iconoNumero(String etiqueta) {
+  final e = etiqueta.toLowerCase();
+  if (e.contains('menudencia')) return Icons.restaurant;
+  if (e.contains('precio')) return Icons.sell;
+  if (e.contains('peso') || e.contains('libra')) return Icons.scale;
+  if (e.contains('monto') || e.contains('vuelto') || e.contains('paga')) {
+    return Icons.payments;
+  }
+  if (e.contains('pollo') || e.contains('cantidad') || e.contains('faenado')) {
+    return Icons.egg_alt;
+  }
+  return Icons.pin;
 }
 
 /// Campo de texto para números (acepta coma o punto).
@@ -86,6 +102,7 @@ class CampoNumero extends StatelessWidget {
       decoration: InputDecoration(
         labelText: etiqueta,
         suffixText: sufijo,
+        prefixIcon: Icon(_iconoNumero(etiqueta)),
         border: const OutlineInputBorder(),
       ),
       onChanged: onChanged,
@@ -292,9 +309,11 @@ class BotonAyuda extends StatelessWidget {
       onPressed: () => showDialog<void>(
         context: context,
         builder: (c) => AlertDialog(
+          icon: const Icon(Icons.lightbulb, size: 48, color: Color(0xFF1565C0)),
           title: Text(titulo),
           content: SingleChildScrollView(
             child: Column(
+              spacing: 14,
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

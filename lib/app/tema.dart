@@ -122,13 +122,19 @@ ThemeData temaFacil() {
       ),
       insetPadding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
     ),
-    dialogTheme: const DialogThemeData(
-      titleTextStyle: TextStyle(
-        fontSize: 22,
-        fontWeight: FontWeight.w700,
+    dialogTheme: DialogThemeData(
+      // Ventanas blancas, casi del ancho del celular, con esquinas suaves.
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      actionsPadding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+      titleTextStyle: const TextStyle(
+        fontSize: 23,
+        fontWeight: FontWeight.w800,
         color: Colors.black87,
       ),
-      contentTextStyle: TextStyle(fontSize: 18, color: Colors.black87),
+      contentTextStyle: const TextStyle(fontSize: 18, color: Colors.black87),
     ),
     switchTheme: SwitchThemeData(
       materialTapTargetSize: MaterialTapTargetSize.padded,

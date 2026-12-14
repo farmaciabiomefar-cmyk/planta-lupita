@@ -231,11 +231,13 @@ class _MantenimientoPageState extends State<MantenimientoPage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
+        icon: const Icon(Icons.assignment, size: 44, color: Color(0xFF1565C0)),
         title: Text(
           'Corregir pedido #${StoreScope.read(context).negocio.numeroDe(p)}',
         ),
         content: SingleChildScrollView(
           child: Column(
+            spacing: 14,
             mainAxisSize: MainAxisSize.min,
             children: [
               CampoNumero(
@@ -272,13 +274,14 @@ class _MantenimientoPageState extends State<MantenimientoPage> {
                 controller: motivo,
                 decoration: const InputDecoration(
                   labelText: 'Motivo de la corrección (obligatorio)',
+                  prefixIcon: Icon(Icons.edit_note),
                 ),
               ),
             ],
           ),
         ),
         actions: [
-          TextButton(
+          OutlinedButton(
             onPressed: () => Navigator.pop(c, false),
             child: const Text('Cancelar'),
           ),
