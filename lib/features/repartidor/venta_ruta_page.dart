@@ -91,6 +91,10 @@ class _VentaRutaPageState extends State<VentaRutaPage> {
         librasMenudencia: menudencia,
         repartidorId: store.uid,
       );
+      // La venta en ruta se entrega en el momento: queda entregada ya.
+      // Si después no se cobra, aparece como deuda en Cobranza (antes
+      // quedaba "por entregar" y no se veía como plata pendiente).
+      n.marcarEntregado(store.uid, p);
     });
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(builder: (_) => EntregaPage(pedidoId: p.id)),

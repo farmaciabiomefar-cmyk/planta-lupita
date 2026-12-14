@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/avisos.dart';
 import '../../app/ayudas.dart';
 import '../../app/formato.dart';
 import '../../app/store.dart';
@@ -25,6 +26,8 @@ class PanelPage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
+          const AvisoPedidosViejos(),
+          const AvisoFaenamiento(),
           const Titulo('Pollos'),
           Wrap(
             children: [

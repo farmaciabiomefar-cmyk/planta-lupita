@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/avisos.dart';
 import '../../app/ayudas.dart';
 import '../../app/sellos.dart';
 import '../../app/formato.dart';
@@ -112,6 +113,7 @@ class _PedidosPageState extends State<PedidosPage> {
                 ),
               ),
             ),
+          const AvisoPedidosViejos(),
           const Titulo('Pedidos'),
           if (lista.isEmpty) const Vacio('No hay pedidos para esta fecha'),
           for (final p in lista)
@@ -260,6 +262,33 @@ class _PedidosPageState extends State<PedidosPage> {
               spacing: 14,
               mainAxisSize: MainAxisSize.min,
               children: [
+                // Para qué día queda el pedido, bien a la vista.
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1565C0).withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.event, color: Color(0xFF1565C0)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Para ${_fecha == hoy()
+                              ? 'hoy'
+                              : _fecha == _manana()
+                              ? 'mañana'
+                              : 'el día'} ${fechaCorta(_fecha)}',
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
                 DropdownButtonFormField<String>(
                   initialValue: clienteId,
                   isExpanded: true,

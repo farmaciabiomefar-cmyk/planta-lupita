@@ -148,9 +148,16 @@ class CampoNumero extends StatelessWidget {
   if (tiene(['cargado', 'camión', 'stock del día'])) {
     return (Icons.local_shipping, const Color(0xFF5D4037));
   }
+  if (tiene(['vendido', 'venta'])) {
+    return (Icons.sell, const Color(0xFF2E7D32));
+  }
+  if (tiene(['sin asignar'])) {
+    return (Icons.assignment_late, const Color(0xFFE65100));
+  }
   if (tiene(['asignado'])) {
     return (Icons.assignment_ind, const Color(0xFF1565C0));
   }
+  if (tiene(['hecha'])) return (Icons.check_circle, const Color(0xFF2E7D32));
   if (tiene(['entrega', 'sin entregar'])) {
     return (Icons.local_shipping, const Color(0xFFE65100));
   }
@@ -194,11 +201,23 @@ class Dato extends StatelessWidget {
   final String valor;
   final Color? color;
 
+  static final _cero = RegExp(r'^\$?0(\.0+)?( lb)?( \(0%\))?$');
+
   @override
   Widget build(BuildContext context) {
-    final (icono, tono) = _aspecto(etiqueta);
+    var (icono, tono) = _aspecto(etiqueta);
+    // Un cero en algo malo (deudas, muertos, faltantes) es buena noticia:
+    // va en verde, no en rojo.
+    final esRojo =
+        tono == const Color(0xFFC62828) || tono == const Color(0xFFB71C1C);
+    if (esRojo && _cero.hasMatch(valor.trim())) {
+      tono = const Color(0xFF2E7D32);
+    }
+    // En el celular, dos recuadros iguales por fila, sin huecos.
+    final ancho = MediaQuery.sizeOf(context).width;
+    final w = ancho < 560 ? ((ancho - 34) / 2).floorToDouble() : 180.0;
     return SizedBox(
-      width: 170,
+      width: w,
       child: Container(
         margin: const EdgeInsets.all(3),
         padding: const EdgeInsets.all(10),
@@ -304,8 +323,13 @@ class BotonAyuda extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = Theme.of(context).appBarTheme.foregroundColor;
-    return TextButton.icon(
-      style: TextButton.styleFrom(foregroundColor: color),
+    // Ícono arriba y "Ayuda" abajo: ocupa poco ancho y deja ver el título.
+    return TextButton(
+      style: TextButton.styleFrom(
+        foregroundColor: color,
+        minimumSize: const Size(56, 56),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      ),
       onPressed: () => showDialog<void>(
         context: context,
         builder: (c) => AlertDialog(
@@ -351,8 +375,16 @@ class BotonAyuda extends StatelessWidget {
           ],
         ),
       ),
-      icon: const Icon(Icons.help_outline),
-      label: const Text('Ayuda'),
+      child: const Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.help_outline, size: 26),
+          Text(
+            'Ayuda',
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+          ),
+        ],
+      ),
     );
   }
 }

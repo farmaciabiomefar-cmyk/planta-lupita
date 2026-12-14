@@ -81,7 +81,9 @@ class _ClientesPageState extends State<ClientesPage> {
                           detalle: conSello(
                             [
                               c.zona.nombre,
-                              if (c.telefono.isNotEmpty) c.telefono,
+                              c.telefono.isNotEmpty
+                                  ? c.telefono
+                                  : 'sin teléfono (toca el lápiz)',
                               if (!c.activo) 'Desactivado',
                             ].join(' · '),
                             n,
@@ -259,6 +261,22 @@ Future<Cliente?> editarCliente(BuildContext context, Cliente? c) async {
     return null;
   }
   final store = StoreScope.read(context);
+  // ¿Ya existe con un nombre igual o muy parecido? ("ARMENDI" y
+  // "armendi conguimi"). Solo al crear o al cambiar el nombre.
+  if (c == null || nombre.text != ini['nombre']) {
+    final igual = store.negocio.clienteParecido(nombre.text, excepto: c?.id);
+    if (igual != null) {
+      final seguir = await confirmar(
+        context,
+        '¿Es el mismo cliente?',
+        'Ya existe "${igual.nombre}" '
+            '(${igual.zona.nombre}${igual.telefono.isEmpty ? '' : ' · ${igual.telefono}'}). '
+            'Si es la misma persona, toca Cancelar y usa ese. '
+            'Toca Confirmar solo si es otro cliente distinto.',
+      );
+      if (!seguir || !context.mounted) return null;
+    }
+  }
   Cliente? r = c;
   store.hacer((n) {
     if (c == null) {

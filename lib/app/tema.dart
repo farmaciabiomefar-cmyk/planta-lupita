@@ -110,8 +110,9 @@ ThemeData temaFacil() {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
     ),
     chipTheme: base.chipTheme.copyWith(
-      labelStyle: const TextStyle(fontSize: 16),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      labelStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      side: BorderSide(color: esquema.primary, width: 1.5),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,

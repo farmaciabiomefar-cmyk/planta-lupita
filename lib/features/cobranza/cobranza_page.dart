@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../app/avisos.dart';
 import '../../app/graficos.dart';
 import '../../app/ayudas.dart';
 import '../../app/formato.dart';
@@ -48,6 +49,7 @@ class _CobranzaPageState extends State<CobranzaPage> {
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
+          const AvisoPedidosViejos(),
           Titulo('Ventas de hoy · ${fechaCorta(f)}'),
           Wrap(
             children: [

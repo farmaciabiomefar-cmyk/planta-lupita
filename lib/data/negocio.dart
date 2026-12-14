@@ -508,6 +508,62 @@ class Negocio {
       vigentes.where((p) => p.fecha == fecha).toList()
         ..sort((a, b) => a.numero.compareTo(b.numero));
 
+  /// Pedidos de días anteriores a [hoy] que no se entregaron ni se
+  /// anularon: plata que se puede olvidar si nadie los cierra.
+  List<Pedido> pedidosSinCerrar(String hoy) =>
+      vigentes.where((p) => !p.entregado && p.fecha.compareTo(hoy) < 0).toList()
+        ..sort((a, b) {
+          final f = a.fecha.compareTo(b.fecha);
+          return f != 0 ? f : a.numero.compareTo(b.numero);
+        });
+
+  /// Pollos cargados al camión (todas las fechas) que no tienen su
+  /// faenamiento registrado. Si es mayor que cero, el stock vivo del camal
+  /// está inflado: falta registrar faenamiento.
+  int get cargadosSinFaenar {
+    final d =
+        totalMovimientos(TipoMovimiento.carga) -
+        totalMovimientos(TipoMovimiento.faenamiento);
+    return d > 0 ? d : 0;
+  }
+
+  /// Un cliente (no eliminado) con nombre igual o muy parecido a [nombre],
+  /// para avisar antes de crear uno repetido ("ARMENDI" y "armendi
+  /// conguimi"). [excepto] es el id del cliente que se está editando.
+  Cliente? clienteParecido(String nombre, {String? excepto}) {
+    String limpio(String t) {
+      const de = 'áéíóúüñ';
+      const a = 'aeiouun';
+      final b = StringBuffer();
+      for (final ch in t.toLowerCase().split('')) {
+        final i = de.indexOf(ch);
+        final c = i < 0 ? ch : a[i];
+        if (RegExp(r'[a-z0-9 ]').hasMatch(c)) b.write(c);
+      }
+      return b.toString().replaceAll(RegExp(r' +'), ' ').trim();
+    }
+
+    // Se ignoran títulos como "doña" o "don".
+    String base(String t) =>
+        limpio(t).replaceAll(RegExp(r'^(dona|don|sra|sr|senora|senor) '), '');
+    final buscado = base(nombre);
+    if (buscado.length < 3) return null;
+    for (final c in clientes) {
+      if (c.eliminado || c.id == excepto) continue;
+      final otro = base(c.nombre);
+      if (otro.isEmpty) continue;
+      if (otro == buscado) return c;
+      final corto = otro.length < buscado.length ? otro : buscado;
+      final largo = otro.length < buscado.length ? buscado : otro;
+      // "armendi" dentro de "armendi conguimi" (palabra completa).
+      if (corto.length >= 4 &&
+          RegExp('(^| )${RegExp.escape(corto)}( |\$)').hasMatch(largo)) {
+        return c;
+      }
+    }
+    return null;
+  }
+
   void _noAnulado(Pedido p) {
     if (p.anulado) throw StateError('El pedido #${p.numero} está anulado');
   }
