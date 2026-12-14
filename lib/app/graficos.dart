@@ -262,23 +262,39 @@ Color colorDeRol(Rol r) => switch (r) {
 (IconData, Color) aspectoDeCambio(String que) {
   final q = que.toLowerCase();
   bool tiene(List<String> p) => p.any(q.contains);
-  if (tiene(['anul', 'elimin', 'desactiv'])) return (Icons.block, rojo);
+  if (tiene(['anul', 'elimin', 'desactiv'])) {
+    return (Icons.block, rojo);
+  }
   if (tiene(['pago', 'cobr', 'abono', 'vuelto', 'saldo', 'devol'])) {
     return (Icons.payments, verde);
   }
-  if (tiene(['entreg'])) return (Icons.local_shipping, verde);
-  if (tiene(['peso'])) return (Icons.scale, const Color(0xFF6D4C41));
+  if (tiene(['entreg'])) {
+    return (Icons.local_shipping, verde);
+  }
+  if (tiene(['peso'])) {
+    return (Icons.scale, const Color(0xFF6D4C41));
+  }
   if (tiene(['pedido', 'repart'])) {
     return (Icons.assignment, const Color(0xFF1565C0));
   }
-  if (tiene(['cliente'])) return (Icons.people, const Color(0xFFAD1457));
-  if (tiene(['proveedor'])) return (Icons.agriculture, const Color(0xFF558B2F));
+  if (tiene(['cliente'])) {
+    return (Icons.people, const Color(0xFFAD1457));
+  }
+  if (tiene(['proveedor'])) {
+    return (Icons.agriculture, const Color(0xFF558B2F));
+  }
   if (tiene(['usuario', 'pin', 'mantenimiento'])) {
     return (Icons.manage_accounts, const Color(0xFF455A64));
   }
-  if (tiene(['precio'])) return (Icons.sell, verde);
-  if (tiene(['ajuste'])) return (Icons.settings, const Color(0xFF616161));
-  if (tiene(['carga'])) return (Icons.local_shipping, const Color(0xFF5D4037));
+  if (tiene(['precio'])) {
+    return (Icons.sell, verde);
+  }
+  if (tiene(['ajuste'])) {
+    return (Icons.settings, const Color(0xFF616161));
+  }
+  if (tiene(['carga'])) {
+    return (Icons.local_shipping, const Color(0xFF5D4037));
+  }
   if (tiene(['faen', 'vivo', 'ingreso', 'muert', 'baja'])) {
     return (Icons.egg_alt, const Color(0xFFEF6C00));
   }

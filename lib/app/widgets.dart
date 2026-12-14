@@ -104,44 +104,66 @@ class CampoNumero extends StatelessWidget {
   if (tiene(['falta', 'faltante'])) {
     return (Icons.warning_amber, const Color(0xFFC62828));
   }
-  if (tiene(['vuelto']))
+  if (tiene(['vuelto'])) {
     return (Icons.currency_exchange, const Color(0xFFC62828));
+  }
   if (tiene(['deben', 'por cobrar', 'pendiente', 'sin pago', 'abono'])) {
     return (Icons.money_off, const Color(0xFFC62828));
   }
-  if (tiene(['saldo a favor'])) return (Icons.savings, const Color(0xFF00838F));
+  if (tiene(['saldo a favor'])) {
+    return (Icons.savings, const Color(0xFF00838F));
+  }
   if (tiene(['transferencia'])) {
     return (Icons.account_balance, const Color(0xFF1565C0));
   }
   if (tiene(['efectivo', 'cobrado', 'pagos'])) {
     return (Icons.payments, const Color(0xFF2E7D32));
   }
-  if (tiene(['refrigera'])) return (Icons.ac_unit, const Color(0xFF0277BD));
-  if (tiene(['publicado'])) return (Icons.storefront, const Color(0xFF00796B));
+  if (tiene(['refrigera'])) {
+    return (Icons.ac_unit, const Color(0xFF0277BD));
+  }
+  if (tiene(['publicado'])) {
+    return (Icons.storefront, const Color(0xFF00796B));
+  }
   if (tiene(['sobrante', 'sin destino'])) {
     return (Icons.inventory_2, const Color(0xFF00838F));
   }
   if (tiene(['cargado', 'camión', 'stock del día'])) {
     return (Icons.local_shipping, const Color(0xFF5D4037));
   }
-  if (tiene(['asignado']))
+  if (tiene(['asignado'])) {
     return (Icons.assignment_ind, const Color(0xFF1565C0));
+  }
   if (tiene(['entrega', 'sin entregar'])) {
     return (Icons.local_shipping, const Color(0xFFE65100));
   }
-  if (tiene(['faenado'])) return (Icons.content_cut, const Color(0xFFEF6C00));
-  if (tiene(['vivo', 'ingresado']))
+  if (tiene(['faenado'])) {
+    return (Icons.content_cut, const Color(0xFFEF6C00));
+  }
+  if (tiene(['vivo', 'ingresado'])) {
     return (Icons.egg_alt, const Color(0xFFEF6C00));
-  if (tiene(['libra'])) return (Icons.scale, const Color(0xFF6D4C41));
-  if (tiene(['pollo'])) return (Icons.egg_alt, const Color(0xFFEF6C00));
-  if (tiene(['pedido'])) return (Icons.assignment, const Color(0xFF1565C0));
-  if (tiene(['cliente'])) return (Icons.people, const Color(0xFFAD1457));
-  if (tiene(['usuario']))
+  }
+  if (tiene(['libra'])) {
+    return (Icons.scale, const Color(0xFF6D4C41));
+  }
+  if (tiene(['pollo'])) {
+    return (Icons.egg_alt, const Color(0xFFEF6C00));
+  }
+  if (tiene(['pedido'])) {
+    return (Icons.assignment, const Color(0xFF1565C0));
+  }
+  if (tiene(['cliente'])) {
+    return (Icons.people, const Color(0xFFAD1457));
+  }
+  if (tiene(['usuario'])) {
     return (Icons.manage_accounts, const Color(0xFF455A64));
+  }
   if (tiene(['cambio', 'enviar'])) {
     return (Icons.cloud_upload, const Color(0xFF455A64));
   }
-  if (tiene(['estado'])) return (Icons.info, const Color(0xFF455A64));
+  if (tiene(['estado'])) {
+    return (Icons.info, const Color(0xFF455A64));
+  }
   return (Icons.circle, const Color(0xFF455A64));
 }
 
