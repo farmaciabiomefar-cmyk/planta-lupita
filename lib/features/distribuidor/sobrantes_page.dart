@@ -41,25 +41,31 @@ class SobrantesPage extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              FilledButton.icon(
-                onPressed: so.sinDestino > 0
-                    ? () => _registrar(context, destinoVenta, so.sinDestino)
-                    : null,
-                icon: const Icon(Icons.sell),
-                label: const Text('Publicar para venta'),
+          if (so.disponibles <= 0)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 8),
+              child: Text(
+                'Hoy no sobraron pollos en el camión: no hay nada que '
+                'publicar ni refrigerar.',
+                style: TextStyle(fontSize: 17),
               ),
-              FilledButton.tonalIcon(
-                onPressed: so.disponibles > 0
-                    ? () => _registrar(context, destinoFrio, so.disponibles)
-                    : null,
-                icon: const Icon(Icons.ac_unit),
-                label: const Text('Pasar a refrigeración'),
-              ),
-            ],
+            ),
+          FilledButton.icon(
+            onPressed: so.sinDestino > 0
+                ? () => _registrar(context, destinoVenta, so.sinDestino)
+                : null,
+            style: botonDeColor(const Color(0xFF00796B)),
+            icon: const Icon(Icons.storefront),
+            label: const Text('Publicar para venta'),
+          ),
+          const SizedBox(height: 10),
+          FilledButton.icon(
+            onPressed: so.disponibles > 0
+                ? () => _registrar(context, destinoFrio, so.disponibles)
+                : null,
+            style: botonDeColor(const Color(0xFF0277BD)),
+            icon: const Icon(Icons.ac_unit),
+            label: const Text('Pasar a refrigeración'),
           ),
           const Titulo('Registros'),
           if (regs.isEmpty) const Vacio('Sin registros hoy'),

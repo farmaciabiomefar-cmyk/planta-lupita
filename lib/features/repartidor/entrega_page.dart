@@ -311,13 +311,40 @@ class _EntregaPageState extends State<EntregaPage> {
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Text(c?.nombre ?? '—', style: t.headlineSmall),
             Text(
-              [
-                c?.zona.nombre ?? '',
-                if ((c?.telefono ?? '').isNotEmpty) c!.telefono,
-              ].join(' · '),
+              c?.nombre ?? '—',
+              style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
             ),
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 14,
+              runSpacing: 4,
+              children: [
+                DatoIcono(Icons.place, c?.zona.nombre ?? ''),
+                if ((c?.telefono ?? '').isNotEmpty)
+                  DatoIcono(Icons.phone, c!.telefono),
+                DatoIcono(Icons.event, 'Pedido del ${fechaCorta(p.fecha)}'),
+                DatoIcono(
+                  Icons.local_shipping,
+                  p.repartidorId == null
+                      ? 'Sin repartidor'
+                      : n.nombreUsuario(p.repartidorId),
+                ),
+              ],
+            ),
+            if (p.fecha.compareTo(hoy()) < 0 && !p.entregado)
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text(
+                  'Este pedido es de un día anterior y todavía no se marcó '
+                  'como entregado.',
+                  style: TextStyle(
+                    fontSize: 16,
+                    color: naranja,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
             const SizedBox(height: 12),
             Card(
               child: Padding(

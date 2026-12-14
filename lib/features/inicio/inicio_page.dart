@@ -58,7 +58,7 @@ const _colores = {
 const _ayudas = {
   'Panel del día': 'Cómo va el día: pollos, pedidos y dinero',
   'Pedidos y reparto': 'Anotar pedidos, pesar y asignar repartidor',
-  'Entregas': 'Mis entregas de hoy: entregar y cobrar',
+  'Entregas': 'Entregas pendientes: entregar y cobrar',
   'Venta en ruta': 'Vender a alguien que no hizo pedido',
   'Resumen de entregas': 'Cuánto se entregó y cobró hoy',
   'Pollos vivos y faenamiento': 'Pollos que llegan, se mueren y se pelan',

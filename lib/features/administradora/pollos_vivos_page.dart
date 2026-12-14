@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/avisos.dart';
 import '../../app/graficos.dart';
 import '../../app/ayudas.dart';
 import '../../app/sellos.dart';
@@ -36,6 +37,7 @@ class PollosVivosPage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
+          const AvisoFaenamiento(),
           Wrap(
             children: [
               Dato('Vivos en el camal', '${n.stockVivoActual}'),
@@ -54,26 +56,26 @@ class PollosVivosPage extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              FilledButton.icon(
-                onPressed: () => _ingreso(context),
-                icon: const Icon(Icons.add),
-                label: const Text('Ingreso de pollos vivos'),
-              ),
-              FilledButton.tonalIcon(
-                onPressed: () => _baja(context),
-                icon: const Icon(Icons.remove_circle_outline),
-                label: const Text('Muertos o descartados'),
-              ),
-              FilledButton.tonalIcon(
-                onPressed: () => _faenamiento(context),
-                icon: const Icon(Icons.content_cut),
-                label: const Text('Faenamiento del día'),
-              ),
-            ],
+          // Un botón grande por renglón, cada uno con su color.
+          FilledButton.icon(
+            onPressed: () => _ingreso(context),
+            style: botonDeColor(verde),
+            icon: const Icon(Icons.add_circle),
+            label: const Text('Ingreso de pollos vivos'),
+          ),
+          const SizedBox(height: 10),
+          FilledButton.icon(
+            onPressed: () => _baja(context),
+            style: botonDeColor(rojo),
+            icon: const Icon(Icons.heart_broken),
+            label: const Text('Muertos o descartados'),
+          ),
+          const SizedBox(height: 10),
+          FilledButton.icon(
+            onPressed: () => _faenamiento(context),
+            style: botonDeColor(const Color(0xFFEF6C00)),
+            icon: const Icon(Icons.content_cut),
+            label: const Text('Faenamiento del día'),
           ),
           const Titulo('Registros de hoy'),
           if (movs.isEmpty) const Vacio('Sin registros hoy'),
