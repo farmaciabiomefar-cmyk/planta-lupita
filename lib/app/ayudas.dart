@@ -2,9 +2,10 @@
 library;
 
 const ayudaEntregas = [
-  'Aquí están tus entregas de hoy. Arriba salen las que faltan.',
-  'Toca el nombre del cliente para abrir su entrega.',
-  'Las que ya entregaste quedan abajo, marcadas.',
+  'Arriba ves cuántas te faltan (naranja), cuántas deben (rojo) y '
+      'cuántas ya están listas (verde).',
+  'Naranja con camión: falta entregar. Toca el nombre para abrirla.',
+  'Verde con visto: entregada y pagada. Rojo: entregada pero debe.',
 ];
 
 const ayudaEntrega = [
@@ -13,8 +14,8 @@ const ayudaEntrega = [
   'Escribe cuánto dinero te da el cliente. La app te dice el vuelto.',
   'Si no tienes todo el vuelto, activa "No tengo todo el vuelto": lo que '
       'falta queda a favor del cliente para la próxima.',
-  'Toca "Marcar como entregado". Si no pagó todo, toca "Entregar y dejar '
-      'pendiente" y queda como deuda.',
+  'Toca el botón verde "Entregar y cobrar". Si no paga ahora, toca el '
+      'naranja "Entregar y dejar pendiente" y queda como deuda.',
 ];
 
 const ayudaVentaRuta = [

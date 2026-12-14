@@ -30,7 +30,30 @@ class _Modulo {
 
   /// Una línea sencilla que explica para qué sirve.
   String get ayuda => _ayudas[titulo] ?? '';
+
+  /// Cada opción tiene su color, para reconocerla de un vistazo.
+  Color get color => _colores[titulo] ?? const Color(0xFF616161);
 }
+
+const _colores = {
+  'Panel del día': Color(0xFF283593),
+  'Pedidos y reparto': Color(0xFF1565C0),
+  'Entregas': Color(0xFF2E7D32),
+  'Venta en ruta': Color(0xFF00796B),
+  'Resumen de entregas': Color(0xFF6A1B9A),
+  'Pollos vivos y faenamiento': Color(0xFFEF6C00),
+  'Carga al camión': Color(0xFF5D4037),
+  'Sobrantes': Color(0xFF00838F),
+  'Cobranza': Color(0xFFC62828),
+  'Reportes': Color(0xFF4527A0),
+  'Clientes': Color(0xFFAD1457),
+  'Proveedores': Color(0xFF558B2F),
+  'Usuarios': Color(0xFF455A64),
+  'Precios': Color(0xFF2E7D32),
+  'Ajustes': Color(0xFF616161),
+  'Historial de cambios': Color(0xFF6D4C41),
+  'Mantenimiento': Color(0xFF424242),
+};
 
 const _ayudas = {
   'Panel del día': 'Cómo va el día: pollos, pedidos y dinero',
@@ -175,7 +198,6 @@ class InicioPage extends StatelessWidget {
     final store = StoreScope.of(context);
     final u = store.actual!;
     final modulos = _modulosDe(u.rol);
-    final colores = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
         title: Text('Hola, ${u.nombre}', overflow: TextOverflow.ellipsis),
@@ -210,13 +232,9 @@ class InicioPage extends StatelessWidget {
                     child: Row(
                       children: [
                         CircleAvatar(
-                          radius: 28,
-                          backgroundColor: colores.primaryContainer,
-                          child: Icon(
-                            m.icono,
-                            size: 32,
-                            color: colores.onPrimaryContainer,
-                          ),
+                          radius: 30,
+                          backgroundColor: m.color,
+                          child: Icon(m.icono, size: 34, color: Colors.white),
                         ),
                         const SizedBox(width: 14),
                         Expanded(
@@ -238,7 +256,7 @@ class InicioPage extends StatelessWidget {
                             ],
                           ),
                         ),
-                        Icon(Icons.chevron_right, color: colores.primary),
+                        Icon(Icons.chevron_right, color: m.color, size: 34),
                       ],
                     ),
                   ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/ayudas.dart';
 import '../../app/sellos.dart';
+import '../../app/graficos.dart';
 import '../../app/store.dart';
 import '../../app/widgets.dart';
 import '../../data/modelos.dart';
@@ -65,15 +66,62 @@ class _CargaPageState extends State<CargaPage> {
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Center(child: Text('$_cuenta', style: t.displayLarge)),
-            Center(
-              child: Text('pollos en esta carga · $_carretillas carretillas'),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: const Color(0xFF5D4037).withValues(alpha: 0.10),
+                border: Border.all(color: const Color(0xFF5D4037), width: 2),
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Column(
+                children: [
+                  const Icon(
+                    Icons.local_shipping,
+                    size: 48,
+                    color: Color(0xFF5D4037),
+                  ),
+                  Text(
+                    '$_cuenta',
+                    style: t.displayLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const Text(
+                    'pollos en esta carga',
+                    style: TextStyle(fontSize: 18),
+                  ),
+                  const SizedBox(height: 8),
+                  // Una carretilla dibujada por cada una que se sumó.
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 4,
+                    runSpacing: 4,
+                    children: [
+                      for (var i = 0; i < _carretillas.clamp(0, 30); i++)
+                        const Icon(
+                          Icons.shopping_cart,
+                          size: 28,
+                          color: Color(0xFF5D4037),
+                        ),
+                    ],
+                  ),
+                  Text(
+                    _carretillas == 1
+                        ? '1 carretilla'
+                        : '$_carretillas carretillas',
+                    style: const TextStyle(fontSize: 18),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 16),
             SizedBox(
               height: 64,
               child: FilledButton.icon(
                 onPressed: () => _sumar(15, carretilla: true),
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF5D4037),
+                ),
                 icon: const Icon(Icons.add),
                 label: const Text(
                   'Carretilla (+15)',
@@ -106,6 +154,7 @@ class _CargaPageState extends State<CargaPage> {
             const SizedBox(height: 8),
             FilledButton.icon(
               onPressed: _guardar,
+              style: botonDeColor(verde),
               icon: const Icon(Icons.save),
               label: const Text('Guardar carga'),
             ),
