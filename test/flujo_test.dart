@@ -44,9 +44,8 @@ void main() {
     );
     await t.pumpAndSettle();
 
-    await t.tap(find.byType(DropdownButtonFormField<String>));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Dueño · Dueño').last);
+    // Toca su nombre en la lista grande de usuarios.
+    await t.tap(find.text('Dueño').first);
     await t.pumpAndSettle();
     await _escribir(t, 'PIN', '1234');
     await _tocar(t, 'Entrar');
@@ -90,9 +89,8 @@ void main() {
       StoreScope(store: store, child: const PlantaLupitaApp()),
     );
     await t.pumpAndSettle();
-    await t.tap(find.byType(DropdownButtonFormField<String>));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Dueño · Dueño').last);
+    // Toca su nombre en la lista grande de usuarios.
+    await t.tap(find.text('Dueño').first);
     await t.pumpAndSettle();
     await _escribir(t, 'PIN', '9999');
     await _tocar(t, 'Entrar');
@@ -226,7 +224,7 @@ void main() {
       store.reintentarEnvio(); // avisa a las pantallas
       await t.pumpAndSettle();
       expect(store.actual, isNull);
-      expect(find.text('Entrar'), findsOneWidget);
+      expect(find.text('¿Quién eres? Toca tu nombre'), findsOneWidget);
     },
   );
 }

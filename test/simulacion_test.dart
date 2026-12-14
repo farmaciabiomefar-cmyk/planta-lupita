@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planta_lupita/app/store.dart';
 import 'package:planta_lupita/data/modelos.dart';
+import 'package:planta_lupita/features/inicio/inicio_page.dart';
 import 'package:planta_lupita/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -71,11 +72,11 @@ const _menus = {
 /// Busca un apartado en el menú (desplazándose si hace falta) y lo abre.
 Future<void> _abrirApartado(WidgetTester t, String titulo) async {
   final tarjeta = find.descendant(
-    of: find.byType(GridView),
+    of: find.byKey(menuInicio),
     matching: find.text(titulo),
   );
   final menu = find
-      .descendant(of: find.byType(GridView), matching: find.byType(Scrollable))
+      .descendant(of: find.byKey(menuInicio), matching: find.byType(Scrollable))
       .first;
   // Siempre desde arriba del menú y hacia abajo.
   t.state<ScrollableState>(menu).position.jumpTo(0);
@@ -85,7 +86,7 @@ Future<void> _abrirApartado(WidgetTester t, String titulo) async {
   await t.pumpAndSettle();
   await t.tap(tarjeta);
   await t.pumpAndSettle();
-  expect(find.byType(GridView), findsNothing, reason: 'No abrió $titulo');
+  expect(find.byKey(menuInicio), findsNothing, reason: 'No abrió $titulo');
 }
 
 void main() {
@@ -113,7 +114,7 @@ void main() {
         final menu = _menus[rol]!;
         // Abre uno por uno todos los apartados del menú del perfil.
         final tarjetas = find.descendant(
-          of: find.byType(GridView),
+          of: find.byKey(menuInicio),
           matching: find.byType(InkWell),
         );
         expect(tarjetas, findsWidgets);

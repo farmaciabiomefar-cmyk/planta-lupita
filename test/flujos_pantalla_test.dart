@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planta_lupita/app/store.dart';
 import 'package:planta_lupita/data/modelos.dart';
+import 'package:planta_lupita/features/inicio/inicio_page.dart';
 import 'package:planta_lupita/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -45,7 +46,7 @@ Future<void> _tocarPrimera(WidgetTester t, String texto) async {
 
 Future<void> _abrir(WidgetTester t, String apartado) async {
   final tarjeta = find.descendant(
-    of: find.byType(GridView),
+    of: find.byKey(menuInicio),
     matching: find.text(apartado),
   );
   await t.scrollUntilVisible(
@@ -53,7 +54,7 @@ Future<void> _abrir(WidgetTester t, String apartado) async {
     200,
     scrollable: find
         .descendant(
-          of: find.byType(GridView),
+          of: find.byKey(menuInicio),
           matching: find.byType(Scrollable),
         )
         .first,
