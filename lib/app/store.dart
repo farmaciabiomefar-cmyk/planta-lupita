@@ -48,6 +48,11 @@ class AppStore extends ChangeNotifier {
   /// Cambios guardados en este equipo que aún no se enviaron al servidor.
   int get porEnviar => _sync?.porEnviar ?? 0;
 
+  /// Desde cuándo hay cambios sin enviar (null si todo está enviado o el
+  /// equipo trabaja sin servidor).
+  DateTime? get sinEnviarDesde =>
+      _sync == null ? null : pendientes.sinEnviarDesde;
+
   /// Verdadero si este equipo sincroniza con los demás.
   bool get servidorConfigurado => _sync != null;
 
