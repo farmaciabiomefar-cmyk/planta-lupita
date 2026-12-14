@@ -186,6 +186,7 @@ class Fila extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             Expanded(
+              flex: 3,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -203,30 +204,35 @@ class Fila extends StatelessWidget {
             ),
             if (derecha != null || derechaAbajo != null) ...[
               const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  if (derecha != null)
-                    Text(
-                      derecha!,
-                      textAlign: TextAlign.end,
-                      style: TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w800,
-                        color: colorDerecha ?? Colors.black87,
+              // Con letra grande puede no caber todo: el monto se parte en
+              // dos renglones antes que tapar el nombre.
+              Flexible(
+                flex: 2,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    if (derecha != null)
+                      Text(
+                        derecha!,
+                        textAlign: TextAlign.end,
+                        style: TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w800,
+                          color: colorDerecha ?? Colors.black87,
+                        ),
                       ),
-                    ),
-                  if (derechaAbajo != null)
-                    Text(
-                      derechaAbajo!,
-                      textAlign: TextAlign.end,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: colorDerechaAbajo ?? Colors.black87,
+                    if (derechaAbajo != null)
+                      Text(
+                        derechaAbajo!,
+                        textAlign: TextAlign.end,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: colorDerechaAbajo ?? Colors.black87,
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ],
             if (alFinal != null) alFinal!,
