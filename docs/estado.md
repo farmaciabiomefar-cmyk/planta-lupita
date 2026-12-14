@@ -20,7 +20,7 @@
 
 ## Siguiente (paso a paso)
 1. Cargar los clientes reales (manual o pegando la lista de Excel) y eliminar el cliente de prueba "jueves 10".
-2. En cada teléfono: abrir la web con señal, dejarla 1 minuto y agregarla a la pantalla de inicio (o instalar el APK en los Android).
+2. En cada teléfono: abrir la web con señal, dejarla 1 minuto y agregarla a la pantalla de inicio.
 3. Prueba completa con un pedido real; luego una semana junto al cuaderno.
 
 ## Pendiente (versión 3)

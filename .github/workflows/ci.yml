@@ -6,6 +6,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      nativas:
+        description: "Compilar también APK Android y Windows"
+        type: boolean
+        default: false
       apple:
         description: "Compilar también macOS e iOS (gasta más minutos)"
         type: boolean
@@ -34,9 +38,12 @@ jobs:
       - run: flutter analyze
       - run: flutter test
 
+  # Por ahora la planta usa solo la app web: Android y Windows se compilan
+  # solo a pedido (Actions → Compilar y probar → Run workflow).
   android:
     name: APK Android
     needs: pruebas
+    if: github.event_name == 'workflow_dispatch' && inputs.nativas
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -58,6 +65,7 @@ jobs:
   windows:
     name: Windows
     needs: pruebas
+    if: github.event_name == 'workflow_dispatch' && inputs.nativas
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
