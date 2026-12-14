@@ -145,7 +145,7 @@ class _EntregasPageState extends State<EntregasPage> {
                                   spacing: 12,
                                   runSpacing: 4,
                                   children: [
-                                    DatoIcono(Icons.tag, '${n.numeroDe(p)}'),
+                                    DatoIcono(Icons.tag, n.numeroDe(p)),
                                     DatoIcono(
                                       Icons.egg_alt,
                                       '${p.pollos} pollos',
