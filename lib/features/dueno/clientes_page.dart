@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/ayudas.dart';
 import '../../app/sellos.dart';
 import '../../app/formato.dart';
+import '../../app/graficos.dart';
 import '../../app/store.dart';
 import '../../app/widgets.dart';
 import '../../data/modelos.dart';
@@ -69,37 +70,31 @@ class _ClientesPageState extends State<ClientesPage> {
                 : ListView(
                     children: [
                       for (final c in lista)
-                        ListTile(
-                          leading: Icon(
-                            c.activo ? Icons.person : Icons.person_off,
+                        Fila(
+                          icono: c.activo ? Icons.person : Icons.person_off,
+                          color: !c.activo
+                              ? Colors.grey
+                              : n.deudaDe(c.id) > 0
+                              ? rojo
+                              : const Color(0xFFAD1457),
+                          titulo: c.nombre,
+                          detalle: conSello(
+                            [
+                              c.zona.nombre,
+                              if (c.telefono.isNotEmpty) c.telefono,
+                              if (!c.activo) 'Desactivado',
+                            ].join(' · '),
+                            n,
+                            c,
                           ),
-                          title: Text(c.nombre),
-                          subtitle: Text(
-                            conSello(
-                              [
-                                c.zona.nombre,
-                                if (c.telefono.isNotEmpty) c.telefono,
-                              ].join(' · '),
-                              n,
-                              c,
-                            ),
-                          ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (n.deudaDe(c.id) > 0)
-                                Text(
-                                  'Debe ${dinero(n.deudaDe(c.id))}',
-                                  style: TextStyle(
-                                    color: Theme.of(context).colorScheme.error,
-                                  ),
-                                ),
-                              IconButton(
-                                tooltip: 'Editar cliente',
-                                icon: const Icon(Icons.edit),
-                                onPressed: () => editarCliente(context, c),
-                              ),
-                            ],
+                          derecha: n.deudaDe(c.id) > 0
+                              ? 'Debe ${dinero(n.deudaDe(c.id))}'
+                              : null,
+                          colorDerecha: rojo,
+                          alFinal: IconButton(
+                            tooltip: 'Editar cliente',
+                            icon: const Icon(Icons.edit),
+                            onPressed: () => editarCliente(context, c),
                           ),
                           onTap: () => editarCliente(context, c),
                         ),

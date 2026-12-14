@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/graficos.dart';
 import '../../app/ayudas.dart';
 import '../../app/formato.dart';
 import '../../app/store.dart';
@@ -169,18 +170,17 @@ class _ResumenDiaPageState extends State<ResumenDiaPage> {
                     hasta: hasta,
                     repartidorId: r.id,
                   );
-                  return ListTile(
-                    dense: true,
-                    title: Text(r.nombre),
-                    subtitle: Text(
-                      '${x.pedidos} pedidos · vendido ${dinero(x.valor)} · '
-                      'efectivo ${dinero(x.cobradoEfectivo)} · '
-                      'transferencia ${dinero(x.cobradoTransferencia)}',
-                    ),
-                    trailing: Text(
-                      'Debe cobrar\n${dinero(x.pendiente)}',
-                      textAlign: TextAlign.right,
-                    ),
+                  return Fila(
+                    icono: Icons.local_shipping,
+                    color: verde,
+                    titulo: r.nombre,
+                    detalle:
+                        '${x.pedidos} pedidos · vendido ${dinero(x.valor)}\n'
+                        'efectivo ${dinero(x.cobradoEfectivo)} · '
+                        'transferencia ${dinero(x.cobradoTransferencia)}',
+                    derecha: 'Falta cobrar',
+                    derechaAbajo: dinero(x.pendiente),
+                    colorDerechaAbajo: x.pendiente > 0 ? rojo : Colors.black54,
                     onTap: () => setState(() => _repartidor = r.id),
                   );
                 },
@@ -189,47 +189,45 @@ class _ResumenDiaPageState extends State<ResumenDiaPage> {
           if (vueltos.isNotEmpty) ...[
             const Titulo('Vueltos pendientes (a favor del cliente)'),
             for (final p in vueltos)
-              ListTile(
-                dense: true,
-                leading: const Icon(Icons.savings),
-                title: Text(
-                  '${n.nombreCliente(p.clienteId)} · '
-                  '${dinero(n.excedenteDe(p))}',
-                ),
-                subtitle: Text(
-                  'Entrega #${n.numeroDe(p)} del ${fechaCorta(p.fecha)} · '
-                  '${n.nombreUsuario(p.entregadoPor ?? p.repartidorId)}. '
-                  'Se descuenta en su próxima entrega.',
-                ),
+              Fila(
+                icono: Icons.savings,
+                color: const Color(0xFF00838F),
+                titulo: n.nombreCliente(p.clienteId),
+                detalle:
+                    'Entrega #${n.numeroDe(p)} del ${fechaCorta(p.fecha)} · '
+                    '${n.nombreUsuario(p.entregadoPor ?? p.repartidorId)}. '
+                    'Se descuenta en su próxima entrega.',
+                derecha: dinero(n.excedenteDe(p)),
+                colorDerecha: const Color(0xFF00838F),
                 onTap: puedeAbrir ? () => _abrir(p) : null,
               ),
           ],
           Titulo('Entregas (${pedidos.length})'),
           if (pedidos.isEmpty) const Vacio('No hay entregas en este periodo'),
           for (final p in pedidos)
-            ListTile(
-              dense: true,
-              title: Text(
-                '#${n.numeroDe(p)} · ${n.nombreCliente(p.clienteId)}',
-              ),
-              subtitle: Text(
-                [
-                  '${p.pollos} pollos',
-                  if (p.librasPollo > 0) lb(p.librasPollo),
-                  'valor ${dinero(p.valor)}',
-                  'pagado ${dinero(n.pagadoDe(p))}',
-                  if (quien == null) n.nombreUsuario(p.repartidorId),
-                  p.entregado ? n.estadoDe(p).nombre : 'Sin entregar',
-                ].join(' · '),
-              ),
-              trailing: n.saldoDe(p) > 0
-                  ? Text(
-                      'Debe\n${dinero(n.saldoDe(p))}',
-                      textAlign: TextAlign.right,
-                      style: TextStyle(color: cs.error),
-                    )
-                  : null,
-              onTap: puedeAbrir ? () => _abrir(p) : null,
+            Builder(
+              builder: (context) {
+                final (color, icono) = colorDePedido(p, n.estadoDe(p));
+                return Fila(
+                  icono: icono,
+                  color: color,
+                  titulo: n.nombreCliente(p.clienteId),
+                  detalle: [
+                    '#${n.numeroDe(p)}',
+                    '${p.pollos} pollos',
+                    if (p.librasPollo > 0) lb(p.librasPollo),
+                    'pagado ${dinero(n.pagadoDe(p))}',
+                    if (quien == null) n.nombreUsuario(p.repartidorId),
+                    p.entregado ? n.estadoDe(p).nombre : 'Sin entregar',
+                  ].join(' · '),
+                  derecha: dinero(p.valor),
+                  derechaAbajo: n.saldoDe(p) > 0
+                      ? 'Debe ${dinero(n.saldoDe(p))}'
+                      : null,
+                  colorDerechaAbajo: rojo,
+                  onTap: puedeAbrir ? () => _abrir(p) : null,
+                );
+              },
             ),
         ],
       ),

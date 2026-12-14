@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../app/ayudas.dart';
+import '../../app/graficos.dart';
 import '../../app/formato.dart';
 import '../../app/store.dart';
 import '../../app/widgets.dart';
@@ -13,7 +15,10 @@ class HistorialPage extends StatelessWidget {
     final n = StoreScope.of(context).negocio;
     final lista = n.historial.reversed.take(500).toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('Historial de cambios')),
+      appBar: AppBar(
+        title: const Text('Historial de cambios'),
+        actions: const [BotonAyuda('Historial', ayudaHistorial)],
+      ),
       body: lista.isEmpty
           ? const Vacio('Sin cambios registrados')
           : ListView.separated(
@@ -21,7 +26,12 @@ class HistorialPage extends StatelessWidget {
               separatorBuilder: (_, _) => const Divider(height: 1),
               itemBuilder: (_, i) {
                 final c = lista[i];
+                final (icono, color) = aspectoDeCambio(c.que);
                 return ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: color,
+                    child: Icon(icono, color: Colors.white),
+                  ),
                   title: Text(c.que),
                   subtitle: Text(
                     [

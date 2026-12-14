@@ -161,20 +161,20 @@ class _CargaPageState extends State<CargaPage> {
             const Titulo('Cargas de hoy'),
             if (cargas.isEmpty) const Vacio('Todavía no hay cargas hoy'),
             for (final m in cargas)
-              ListTile(
-                leading: const Icon(Icons.fire_truck),
-                title: Text('${m.cantidad} pollos'),
-                subtitle: Text(
-                  '${fechaHora(m.creado)} · ${n.nombreUsuario(m.usuarioId)}',
-                ),
+              Fila(
+                icono: Icons.local_shipping,
+                color: const Color(0xFF5D4037),
+                titulo: 'Carga de ${m.cantidad} pollos',
+                detalle:
+                    '${fechaHora(m.creado)} · ${n.nombreUsuario(m.usuarioId)}',
               ),
             if (cargas.isNotEmpty)
-              ListTile(
-                title: const Text('Stock del día'),
-                trailing: Text(
-                  '${n.stockDelDia(f)} pollos',
-                  style: t.titleMedium,
-                ),
+              Fila(
+                icono: Icons.inventory,
+                color: verde,
+                titulo: 'Total cargado hoy',
+                derecha: '${n.stockDelDia(f)} pollos',
+                colorDerecha: verde,
               ),
           ],
         ),

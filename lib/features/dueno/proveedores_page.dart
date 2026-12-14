@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../app/ayudas.dart';
+import '../../app/graficos.dart';
 import '../../app/sellos.dart';
 import '../../app/store.dart';
 import '../../app/widgets.dart';
@@ -15,6 +17,7 @@ class ProveedoresPage extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Proveedores de pollos vivos'),
         actions: [
+          const BotonAyuda('Proveedores', ayudaProveedores),
           IconButton(
             tooltip: 'Importar lista',
             icon: const Icon(Icons.upload_file),
@@ -34,12 +37,11 @@ class ProveedoresPage extends StatelessWidget {
           : ListView(
               children: [
                 for (final p in n.proveedores)
-                  ListTile(
-                    leading: const Icon(Icons.agriculture),
-                    title: Text(p.nombre),
-                    subtitle: conSello(p.telefono, n, p).isEmpty
-                        ? null
-                        : Text(conSello(p.telefono, n, p)),
+                  Fila(
+                    icono: Icons.agriculture,
+                    color: const Color(0xFF558B2F),
+                    titulo: p.nombre,
+                    detalle: conSello(p.telefono, n, p),
                     onTap: () => _editar(context, p),
                   ),
               ],

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/ayudas.dart';
 import '../../app/formato.dart';
 import '../../app/store.dart';
 import '../../app/widgets.dart';
@@ -17,7 +18,10 @@ class PanelPage extends StatelessWidget {
     final deudaTotal = n.deudores().fold(0.0, (s, e) => s + e.value);
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text('Panel · ${fechaCorta(f)}')),
+      appBar: AppBar(
+        title: Text('Panel · ${fechaCorta(f)}'),
+        actions: const [BotonAyuda('Panel del día', ayudaPanel)],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [

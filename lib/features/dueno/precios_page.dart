@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/ayudas.dart';
 import '../../app/formato.dart';
 import '../../app/store.dart';
 import '../../app/widgets.dart';
@@ -77,7 +78,10 @@ class _PreciosPageState extends State<PreciosPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Precios por libra')),
+      appBar: AppBar(
+        title: const Text('Precios por libra'),
+        actions: const [BotonAyuda('Precios', ayudaPrecios)],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../app/ayudas.dart';
 import '../../app/formato.dart';
+import '../../app/graficos.dart';
 import '../../app/store.dart';
 import '../../app/widgets.dart';
 import '../../data/modelos.dart';
@@ -37,7 +39,10 @@ class _ReportesPageState extends State<ReportesPage> {
     final deudores = n.deudores();
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Reportes')),
+      appBar: AppBar(
+        title: const Text('Reportes'),
+        actions: const [BotonAyuda('Reportes', ayudaReportes)],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
@@ -79,15 +84,16 @@ class _ReportesPageState extends State<ReportesPage> {
                   hasta: hasta,
                   repartidorId: u.id,
                 );
-                return ListTile(
-                  title: Text(u.nombre),
-                  subtitle: Text(
-                    '${x.pedidos} pedidos · ${x.pollos} pollos · ${lb(x.libras)}',
-                  ),
-                  trailing: Text(
-                    'Cobró ${dinero(x.cobrado)}\nPendiente ${dinero(x.pendiente)}',
-                    textAlign: TextAlign.end,
-                  ),
+                return Fila(
+                  icono: Icons.local_shipping,
+                  color: const Color(0xFF2E7D32),
+                  titulo: u.nombre,
+                  detalle:
+                      '${x.pedidos} pedidos · ${x.pollos} pollos · ${lb(x.libras)}',
+                  derecha: 'Cobró ${dinero(x.cobrado)}',
+                  colorDerecha: verde,
+                  derechaAbajo: 'Debe ${dinero(x.pendiente)}',
+                  colorDerechaAbajo: x.pendiente > 0 ? rojo : Colors.black54,
                 );
               },
             ),
@@ -103,10 +109,11 @@ class _ReportesPageState extends State<ReportesPage> {
             ],
           ),
           for (final e in r.ingresadosPorProveedor.entries)
-            ListTile(
-              dense: true,
-              title: Text(e.key),
-              trailing: Text('${e.value} pollos'),
+            Fila(
+              icono: Icons.agriculture,
+              color: const Color(0xFF558B2F),
+              titulo: e.key,
+              derecha: '${e.value} pollos',
             ),
           const Titulo('Stock'),
           Wrap(
@@ -130,7 +137,7 @@ class _ReportesPageState extends State<ReportesPage> {
               'Saldo a favor de clientes (vueltos pendientes o cobros de más)',
             ),
             for (final p in n.pedidosConExcedente())
-              ListTile(
+              Fila(
                 onTap: puedeCobrar
                     ? () => Navigator.of(context).push(
                         MaterialPageRoute(
@@ -138,29 +145,37 @@ class _ReportesPageState extends State<ReportesPage> {
                         ),
                       )
                     : null,
-                title: Text(
-                  '${n.nombreCliente(p.clienteId)} · pedido #${n.numeroDe(p)}',
-                ),
-                subtitle: Text(fechaCorta(p.fecha)),
-                trailing: Text(
-                  'A favor ${dinero(n.excedenteDe(p))}',
-                  style: TextStyle(color: cs.error),
-                ),
+                icono: Icons.savings,
+                color: const Color(0xFF00838F),
+                titulo: n.nombreCliente(p.clienteId),
+                detalle: 'Pedido #${n.numeroDe(p)} · ${fechaCorta(p.fecha)}',
+                derecha: 'A favor ${dinero(n.excedenteDe(p))}',
+                colorDerecha: const Color(0xFF00838F),
               ),
           ],
           const Titulo('Quién debe y cuánto'),
           if (deudores.isEmpty) const Vacio('Nadie debe'),
           for (final e in deudores)
             ExpansionTile(
+              leading: const CircleAvatar(
+                backgroundColor: rojo,
+                child: Icon(Icons.money_off, color: Colors.white),
+              ),
               title: Text(e.key.nombre),
+              subtitle: const Text('Toca para ver qué debe'),
               trailing: Text(
                 dinero(e.value),
-                style: TextStyle(color: cs.error, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  color: rojo,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 19,
+                ),
               ),
               children: [
                 for (final p in n.pendientesDe(e.key.id))
-                  ListTile(
-                    dense: true,
+                  Fila(
+                    icono: Icons.receipt_long,
+                    color: rojo,
                     onTap: puedeCobrar
                         ? () => Navigator.of(context).push(
                             MaterialPageRoute(
@@ -168,13 +183,11 @@ class _ReportesPageState extends State<ReportesPage> {
                             ),
                           )
                         : null,
-                    title: Text(
-                      'Pedido #${n.numeroDe(p)} · ${fechaCorta(p.fecha)}',
-                    ),
-                    subtitle: Text(
-                      'Valor ${dinero(p.valor)} · abonado ${dinero(n.pagadoDe(p))}',
-                    ),
-                    trailing: Text('Debe ${dinero(n.saldoDe(p))}'),
+                    titulo: 'Pedido #${n.numeroDe(p)} · ${fechaCorta(p.fecha)}',
+                    detalle:
+                        'Valor ${dinero(p.valor)} · abonado ${dinero(n.pagadoDe(p))}',
+                    derecha: 'Debe ${dinero(n.saldoDe(p))}',
+                    colorDerecha: rojo,
                   ),
               ],
             ),

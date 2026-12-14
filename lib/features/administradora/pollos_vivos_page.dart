@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/graficos.dart';
 import '../../app/ayudas.dart';
 import '../../app/sellos.dart';
 import '../../app/formato.dart';
@@ -77,21 +78,29 @@ class PollosVivosPage extends StatelessWidget {
           const Titulo('Registros de hoy'),
           if (movs.isEmpty) const Vacio('Sin registros hoy'),
           for (final m in movs)
-            ListTile(
-              leading: Icon(switch (m.tipo) {
-                TipoMovimiento.ingresoVivo => Icons.add,
-                TipoMovimiento.baja => Icons.remove_circle_outline,
+            Fila(
+              icono: switch (m.tipo) {
+                TipoMovimiento.ingresoVivo => Icons.add_circle,
+                TipoMovimiento.baja => Icons.heart_broken,
                 _ => Icons.content_cut,
-              }),
-              title: Text(switch (m.tipo) {
-                TipoMovimiento.ingresoVivo =>
-                  'Ingreso: ${m.cantidad} pollos · ${n.proveedor(m.proveedorId)?.nombre ?? 'sin proveedor'}',
-                TipoMovimiento.baja => 'Baja: ${m.cantidad} (${m.detalle})',
+              },
+              color: switch (m.tipo) {
+                TipoMovimiento.ingresoVivo => verde,
+                TipoMovimiento.baja => rojo,
+                _ => const Color(0xFFEF6C00),
+              },
+              titulo: switch (m.tipo) {
+                TipoMovimiento.ingresoVivo => 'Llegaron ${m.cantidad} pollos',
+                TipoMovimiento.baja => 'Muertos o descartados: ${m.cantidad}',
                 _ => 'Faenados: ${m.cantidad}',
-              }),
-              subtitle: Text(
+              },
+              detalle: [
+                if (m.tipo == TipoMovimiento.ingresoVivo)
+                  'De ${n.proveedor(m.proveedorId)?.nombre ?? 'sin proveedor'}',
+                if (m.tipo == TipoMovimiento.baja && m.detalle.isNotEmpty)
+                  m.detalle,
                 '${fechaHora(m.creado)} · ${n.nombreUsuario(m.usuarioId)}',
-              ),
+              ].join('\n'),
             ),
         ],
       ),

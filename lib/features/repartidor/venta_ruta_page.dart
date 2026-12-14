@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/graficos.dart';
 import '../../app/ayudas.dart';
 import '../../app/formato.dart';
 import '../../app/store.dart';
@@ -184,13 +185,29 @@ class _VentaRutaPageState extends State<VentaRutaPage> {
               onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: 16),
-            Card(
-              child: ListTile(
-                title: const Text('Valor'),
-                trailing: Text(
-                  dinero(valor),
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: verde.withValues(alpha: 0.10),
+                border: Border.all(color: verde, width: 2),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.payments, color: verde, size: 34),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Valor a cobrar',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  Text(
+                    dinero(valor),
+                    style: Theme.of(context).textTheme.headlineSmall
+                        ?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 8),

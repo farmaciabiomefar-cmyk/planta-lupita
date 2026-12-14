@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../app/ayudas.dart';
+import '../../app/graficos.dart';
 import '../../app/sellos.dart';
 import '../../app/store.dart';
 import '../../app/widgets.dart';
@@ -12,7 +14,10 @@ class UsuariosPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final n = StoreScope.of(context).negocio;
     return Scaffold(
-      appBar: AppBar(title: const Text('Usuarios')),
+      appBar: AppBar(
+        title: const Text('Usuarios'),
+        actions: const [BotonAyuda('Usuarios', ayudaUsuarios)],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _editar(context, null),
         icon: const Icon(Icons.person_add),
@@ -21,19 +26,18 @@ class UsuariosPage extends StatelessWidget {
       body: ListView(
         children: [
           for (final u in n.usuarios)
-            ListTile(
-              leading: Icon(u.activo ? Icons.person : Icons.person_off),
-              title: Text(u.nombre),
-              subtitle: Text(
-                conSello(
-                  [
-                    u.rol.nombre,
-                    if (u.zona != null) u.zona!.nombre,
-                    if (!u.activo) 'Desactivado',
-                  ].join(' · '),
-                  n,
-                  u,
-                ),
+            Fila(
+              icono: u.activo ? iconoDeRol(u.rol) : Icons.person_off,
+              color: u.activo ? colorDeRol(u.rol) : Colors.grey,
+              titulo: u.nombre,
+              detalle: conSello(
+                [
+                  u.rol.nombre,
+                  if (u.zona != null) u.zona!.nombre,
+                  if (!u.activo) 'Desactivado',
+                ].join(' · '),
+                n,
+                u,
               ),
               onTap: () => _editar(context, u),
             ),

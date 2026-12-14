@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/graficos.dart';
 import '../../app/store.dart';
 import '../../app/widgets.dart';
 import '../../data/modelos.dart';
@@ -33,21 +34,13 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
-  static IconData _icono(Rol r) => switch (r) {
-    Rol.dueno => Icons.workspace_premium,
-    Rol.administradora => Icons.badge,
-    Rol.cargador => Icons.inventory_2,
-    Rol.distribuidor => Icons.assignment,
-    Rol.repartidor => Icons.local_shipping,
-    Rol.mantenimiento => Icons.build,
-  };
+  static IconData _icono(Rol r) => iconoDeRol(r);
 
   @override
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
     final n = store.negocio;
     final t = Theme.of(context).textTheme;
-    final colores = Theme.of(context).colorScheme;
     final usuarios = n.usuarios.where((u) => u.activo).toList();
     final primerUso = n.usuarios.length == 1 && n.usuarios.first.pin == '1234';
     final elegido = n.usuario(_usuarioId);
@@ -105,11 +98,11 @@ class _LoginPageState extends State<LoginPage> {
                                 children: [
                                   CircleAvatar(
                                     radius: 26,
-                                    backgroundColor: colores.primaryContainer,
+                                    backgroundColor: colorDeRol(u.rol),
                                     child: Icon(
                                       _icono(u.rol),
                                       size: 30,
-                                      color: colores.onPrimaryContainer,
+                                      color: Colors.white,
                                     ),
                                   ),
                                   const SizedBox(width: 14),
@@ -134,7 +127,7 @@ class _LoginPageState extends State<LoginPage> {
                                   ),
                                   Icon(
                                     Icons.chevron_right,
-                                    color: colores.primary,
+                                    color: colorDeRol(u.rol),
                                   ),
                                 ],
                               ),
