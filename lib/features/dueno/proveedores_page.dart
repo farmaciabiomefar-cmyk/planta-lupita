@@ -56,23 +56,31 @@ class ProveedoresPage extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
+        icon: const Icon(Icons.agriculture, size: 44, color: Color(0xFF558B2F)),
         title: Text(p == null ? 'Nuevo proveedor' : 'Editar proveedor'),
         content: Column(
+          spacing: 14,
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: nombre,
-              decoration: const InputDecoration(labelText: 'Nombre'),
+              decoration: const InputDecoration(
+                labelText: 'Nombre',
+                prefixIcon: Icon(Icons.person),
+              ),
             ),
             TextField(
               controller: telefono,
               keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(labelText: 'Teléfono'),
+              decoration: const InputDecoration(
+                labelText: 'Teléfono',
+                prefixIcon: Icon(Icons.phone),
+              ),
             ),
           ],
         ),
         actions: [
-          TextButton(
+          OutlinedButton(
             onPressed: () => Navigator.pop(c, false),
             child: const Text('Cancelar'),
           ),
@@ -115,8 +123,10 @@ class ProveedoresPage extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
+        icon: const Icon(Icons.agriculture, size: 44, color: Color(0xFF558B2F)),
         title: const Text('Importar proveedores'),
         content: Column(
+          spacing: 14,
           mainAxisSize: MainAxisSize.min,
           children: [
             const Text(
@@ -131,7 +141,7 @@ class ProveedoresPage extends StatelessWidget {
           ],
         ),
         actions: [
-          TextButton(
+          OutlinedButton(
             onPressed: () => Navigator.pop(c, false),
             child: const Text('Cancelar'),
           ),

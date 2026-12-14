@@ -117,8 +117,14 @@ class PollosVivosPage extends StatelessWidget {
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, set) => AlertDialog(
+          icon: const Icon(
+            Icons.add_circle,
+            size: 44,
+            color: Color(0xFF2E7D32),
+          ),
           title: const Text('Ingreso de pollos vivos'),
           content: Column(
+            spacing: 14,
             mainAxisSize: MainAxisSize.min,
             children: [
               if (provs.isEmpty)
@@ -131,6 +137,7 @@ class PollosVivosPage extends StatelessWidget {
                   initialValue: proveedorId,
                   decoration: const InputDecoration(
                     labelText: 'Proveedor',
+                    prefixIcon: Icon(Icons.agriculture),
                     hintText: 'Elige el proveedor',
                   ),
                   items: [
@@ -149,7 +156,7 @@ class PollosVivosPage extends StatelessWidget {
             ],
           ),
           actions: [
-            TextButton(
+            OutlinedButton(
               onPressed: () => Navigator.pop(c, false),
               child: const Text('Cancelar'),
             ),
@@ -189,14 +196,23 @@ class PollosVivosPage extends StatelessWidget {
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, set) => AlertDialog(
+          icon: const Icon(
+            Icons.heart_broken,
+            size: 44,
+            color: Color(0xFFC62828),
+          ),
           title: const Text('Pollos muertos o descartados'),
           content: Column(
+            spacing: 14,
             mainAxisSize: MainAxisSize.min,
             children: [
               DropdownButtonFormField<String>(
                 isExpanded: true,
                 initialValue: motivo,
-                decoration: const InputDecoration(labelText: 'Motivo'),
+                decoration: const InputDecoration(
+                  labelText: 'Motivo',
+                  prefixIcon: Icon(Icons.edit_note),
+                ),
                 items: [
                   for (final m in motivosBaja)
                     DropdownMenuItem(value: m, child: Text(m)),
@@ -213,7 +229,7 @@ class PollosVivosPage extends StatelessWidget {
             ],
           ),
           actions: [
-            TextButton(
+            OutlinedButton(
               onPressed: () => Navigator.pop(c, false),
               child: const Text('Cancelar'),
             ),
@@ -247,6 +263,7 @@ class PollosVivosPage extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
+        icon: const Icon(Icons.content_cut, size: 44, color: Color(0xFFEF6C00)),
         title: const Text('Faenamiento del día'),
         content: CampoNumero(
           controller: cantidad,
@@ -255,7 +272,7 @@ class PollosVivosPage extends StatelessWidget {
           autofocus: true,
         ),
         actions: [
-          TextButton(
+          OutlinedButton(
             onPressed: () => Navigator.pop(c, false),
             child: const Text('Cancelar'),
           ),

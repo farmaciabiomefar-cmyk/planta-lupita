@@ -111,8 +111,10 @@ class _ClientesPageState extends State<ClientesPage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
+        icon: const Icon(Icons.person, size: 44, color: Color(0xFFAD1457)),
         title: const Text('Importar clientes'),
         content: Column(
+          spacing: 14,
           mainAxisSize: MainAxisSize.min,
           children: [
             const Text(
@@ -131,7 +133,7 @@ class _ClientesPageState extends State<ClientesPage> {
           ],
         ),
         actions: [
-          TextButton(
+          OutlinedButton(
             onPressed: () => Navigator.pop(c, false),
             child: const Text('Cancelar'),
           ),
@@ -171,20 +173,26 @@ Future<Cliente?> editarCliente(BuildContext context, Cliente? c) async {
     context: context,
     builder: (d) => StatefulBuilder(
       builder: (d, set) => AlertDialog(
+        icon: const Icon(Icons.person, size: 44, color: Color(0xFFAD1457)),
         title: Text(c == null ? 'Nuevo cliente' : 'Editar cliente'),
         content: SingleChildScrollView(
           child: Column(
+            spacing: 14,
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: nombre,
-                decoration: const InputDecoration(labelText: 'Nombre'),
+                decoration: const InputDecoration(
+                  labelText: 'Nombre',
+                  prefixIcon: Icon(Icons.person),
+                ),
               ),
               TextField(
                 controller: telefono,
                 keyboardType: TextInputType.phone,
                 decoration: const InputDecoration(
                   labelText: 'Teléfono / WhatsApp',
+                  prefixIcon: Icon(Icons.phone),
                 ),
               ),
               const SizedBox(height: 8),
@@ -193,6 +201,7 @@ Future<Cliente?> editarCliente(BuildContext context, Cliente? c) async {
                 initialValue: zona,
                 decoration: const InputDecoration(
                   labelText: 'Zona (define el precio)',
+                  prefixIcon: Icon(Icons.place),
                 ),
                 items: [
                   for (final z in Zona.values)
@@ -202,7 +211,10 @@ Future<Cliente?> editarCliente(BuildContext context, Cliente? c) async {
               ),
               TextField(
                 controller: notas,
-                decoration: const InputDecoration(labelText: 'Notas'),
+                decoration: const InputDecoration(
+                  labelText: 'Notas',
+                  prefixIcon: Icon(Icons.notes),
+                ),
               ),
               if (c != null)
                 SwitchListTile(
@@ -229,7 +241,7 @@ Future<Cliente?> editarCliente(BuildContext context, Cliente? c) async {
                 _eliminarCliente(context, c);
               },
             ),
-          TextButton(
+          OutlinedButton(
             onPressed: () => Navigator.pop(d, false),
             child: const Text('Cancelar'),
           ),
