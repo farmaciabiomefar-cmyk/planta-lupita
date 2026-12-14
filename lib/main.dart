@@ -32,9 +32,20 @@ class PlantaLupitaApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: temaFacil(),
       home: const _Raiz(),
-      builder: (context, child) => AvisoSinEnviar(
-        child: AvisoActualizacion(child: child ?? const SizedBox()),
-      ),
+      builder: (context, child) {
+        // La app ya usa letra grande. Si el teléfono tiene la letra
+        // agrandada se respeta, pero con tope: con letra enorme los textos
+        // se saldrían de la pantalla.
+        final mq = MediaQuery.of(context);
+        return MediaQuery(
+          data: mq.copyWith(
+            textScaler: mq.textScaler.clamp(maxScaleFactor: letraMaxima),
+          ),
+          child: AvisoSinEnviar(
+            child: AvisoActualizacion(child: child ?? const SizedBox()),
+          ),
+        );
+      },
     );
   }
 }

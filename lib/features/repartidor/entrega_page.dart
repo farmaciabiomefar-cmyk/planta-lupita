@@ -296,260 +296,270 @@ class _EntregaPageState extends State<EntregaPage> {
     final cambio = vuelto(monto, saldo);
     final t = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('Entrega #${n.numeroDe(p)}'),
-        actions: const [BotonAyuda('Cómo entregar y cobrar', ayudaEntrega)],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text(c?.nombre ?? '—', style: t.headlineSmall),
-          Text(
-            [
-              c?.zona.nombre ?? '',
-              if ((c?.telefono ?? '').isNotEmpty) c!.telefono,
-            ].join(' · '),
-          ),
-          const SizedBox(height: 12),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _fila('Pollos', '${p.pollos}'),
-                  _fila('Peso', lb(p.librasPollo)),
-                  if (p.librasOriginales != null)
-                    _fila('Peso original', lb(p.librasOriginales!)),
-                  if (p.librasMenudencia > 0)
-                    _fila('Menudencia', lb(p.librasMenudencia)),
-                  _fila('Precio', '${dinero(p.precioPollo)}/lb'),
-                  _fila('Valor', dinero(p.valor)),
-                  _fila('Pagado', dinero(n.pagadoDe(p))),
-                  if (favor > 0)
-                    _fila('Saldo a favor del cliente', '−${dinero(favor)}'),
-                  const Divider(),
-                  Row(
-                    children: [
-                      Expanded(child: Text('Por cobrar', style: t.titleMedium)),
-                      Text(dinero(saldo), style: t.headlineSmall),
-                    ],
+    return CuidarAlSalir(
+      hayCambios: () => _monto.text.trim().isNotEmpty,
+      campos: [_monto],
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text('Entrega #${n.numeroDe(p)}'),
+          actions: const [BotonAyuda('Cómo entregar y cobrar', ayudaEntrega)],
+        ),
+        body: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text(c?.nombre ?? '—', style: t.headlineSmall),
+            Text(
+              [
+                c?.zona.nombre ?? '',
+                if ((c?.telefono ?? '').isNotEmpty) c!.telefono,
+              ].join(' · '),
+            ),
+            const SizedBox(height: 12),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _fila('Pollos', '${p.pollos}'),
+                    _fila('Peso', lb(p.librasPollo)),
+                    if (p.librasOriginales != null)
+                      _fila('Peso original', lb(p.librasOriginales!)),
+                    if (p.librasMenudencia > 0)
+                      _fila('Menudencia', lb(p.librasMenudencia)),
+                    _fila('Precio', '${dinero(p.precioPollo)}/lb'),
+                    _fila('Valor', dinero(p.valor)),
+                    _fila('Pagado', dinero(n.pagadoDe(p))),
+                    if (favor > 0)
+                      _fila('Saldo a favor del cliente', '−${dinero(favor)}'),
+                    const Divider(),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text('Por cobrar', style: t.titleMedium),
+                        ),
+                        Text(dinero(saldo), style: t.headlineSmall),
+                      ],
+                    ),
+                    if (p.entregado)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                          'Entregado por ${n.nombreUsuario(p.entregadoPor)}'
+                          '${p.entregadoEn == null ? '' : ' a las ${hora(p.entregadoEn!)}'} · ${n.estadoDe(p).nombre}',
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            if (!puedeCobrar)
+              const Padding(
+                padding: EdgeInsets.only(top: 12),
+                child: Text(
+                  'Solo consulta: los cobros, vueltos y entregas los '
+                  'registra el repartidor (o el dueño).',
+                ),
+              ),
+            if (puedeCobrar) ...[
+              if (n.excedenteDe(p) > 0)
+                Card(
+                  color: cs.errorContainer,
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Vuelto pendiente: ${c?.nombre ?? 'el cliente'} tiene '
+                          '${dinero(n.excedenteDe(p))} a favor en este pedido. Se '
+                          'descuenta solo en su próxima entrega, o dáselo en '
+                          'efectivo y márcalo aquí.',
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            FilledButton.tonal(
+                              onPressed: () => _devolver(p),
+                              child: const Text('Ya le di el vuelto'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                  if (p.entregado)
+                ),
+              if (!p.entregado && n.pagadoDe(p) == 0)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () => _corregirPeso(p),
+                    icon: const Icon(Icons.scale),
+                    label: const Text('El peso cambió: corregir'),
+                  ),
+                ),
+              if (saldo > 0 && !sinPesar) ...[
+                const Titulo('Cobro'),
+                CampoNumero(
+                  controller: _monto,
+                  etiqueta: 'Monto que entrega el cliente',
+                  sufijo: 'USD',
+                  onChanged: (_) => setState(() {}),
+                ),
+                const SizedBox(height: 8),
+                SegmentedButton<FormaPago>(
+                  segments: [
+                    for (final f in formasDeCobro)
+                      ButtonSegment(value: f, label: Text(f.nombre)),
+                  ],
+                  selected: {_forma},
+                  onSelectionChanged: (s) => setState(() => _forma = s.first),
+                ),
+                if (monto > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(
+                      cambio > 0 && _forma == FormaPago.transferencia
+                          ? 'De más: ${dinero(cambio)} (queda a favor del cliente)'
+                          : cambio >= 0
+                          ? 'Vuelto: ${dinero(cambio)}'
+                          : 'Abono: queda debiendo ${dinero(-cambio)}',
+                      style: t.titleLarge?.copyWith(
+                        color: cambio >= 0 ? Colors.green.shade700 : cs.error,
+                      ),
+                    ),
+                  ),
+                if (cambio > 0 &&
+                    monto > 0 &&
+                    _forma == FormaPago.efectivo) ...[
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('No tengo todo el vuelto'),
+                    subtitle: const Text(
+                      'Lo que falta queda a favor del cliente y se descuenta en '
+                      'su próxima entrega.',
+                    ),
+                    value: _sinVuelto,
+                    onChanged: (v) => setState(() {
+                      _sinVuelto = v;
+                      _vueltoDado.text = '0';
+                    }),
+                  ),
+                  if (_sinVuelto) ...[
+                    CampoNumero(
+                      controller: _vueltoDado,
+                      etiqueta: 'Vuelto que sí le doy',
+                      sufijo: 'USD',
+                      onChanged: (_) => setState(() {}),
+                    ),
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
                       child: Text(
-                        'Entregado por ${n.nombreUsuario(p.entregadoPor)}'
-                        '${p.entregadoEn == null ? '' : ' a las ${hora(p.entregadoEn!)}'} · ${n.estadoDe(p).nombre}',
+                        'Queda pendiente: '
+                        '${dinero(redondear(cambio - (leerOpcional(_vueltoDado.text) ?? 0).clamp(0, cambio)))} '
+                        'a favor de ${c?.nombre ?? 'el cliente'}',
+                        style: t.titleMedium?.copyWith(color: cs.error),
                       ),
                     ),
+                  ],
                 ],
-              ),
-            ),
-          ),
-          if (!puedeCobrar)
-            const Padding(
-              padding: EdgeInsets.only(top: 12),
-              child: Text(
-                'Solo consulta: los cobros, vueltos y entregas los '
-                'registra el repartidor (o el dueño).',
-              ),
-            ),
-          if (puedeCobrar) ...[
-            if (n.excedenteDe(p) > 0)
-              Card(
-                color: cs.errorContainer,
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Vuelto pendiente: ${c?.nombre ?? 'el cliente'} tiene '
-                        '${dinero(n.excedenteDe(p))} a favor en este pedido. Se '
-                        'descuenta solo en su próxima entrega, o dáselo en '
-                        'efectivo y márcalo aquí.',
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          FilledButton.tonal(
-                            onPressed: () => _devolver(p),
-                            child: const Text('Ya le di el vuelto'),
-                          ),
-                        ],
-                      ),
-                    ],
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: () => _cobrar(p),
+                  icon: const Icon(Icons.payments),
+                  label: Text(
+                    p.entregado ? 'Registrar pago' : 'Entregar y cobrar',
                   ),
                 ),
-              ),
-            if (!p.entregado && n.pagadoDe(p) == 0)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: () => _corregirPeso(p),
-                  icon: const Icon(Icons.scale),
-                  label: const Text('El peso cambió: corregir'),
-                ),
-              ),
-            if (saldo > 0 && !sinPesar) ...[
-              const Titulo('Cobro'),
-              CampoNumero(
-                controller: _monto,
-                etiqueta: 'Monto que entrega el cliente',
-                sufijo: 'USD',
-                onChanged: (_) => setState(() {}),
-              ),
-              const SizedBox(height: 8),
-              SegmentedButton<FormaPago>(
-                segments: [
-                  for (final f in formasDeCobro)
-                    ButtonSegment(value: f, label: Text(f.nombre)),
-                ],
-                selected: {_forma},
-                onSelectionChanged: (s) => setState(() => _forma = s.first),
-              ),
-              if (monto > 0)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Text(
-                    cambio > 0 && _forma == FormaPago.transferencia
-                        ? 'De más: ${dinero(cambio)} (queda a favor del cliente)'
-                        : cambio >= 0
-                        ? 'Vuelto: ${dinero(cambio)}'
-                        : 'Abono: queda debiendo ${dinero(-cambio)}',
-                    style: t.titleLarge?.copyWith(
-                      color: cambio >= 0 ? Colors.green.shade700 : cs.error,
-                    ),
-                  ),
-                ),
-              if (cambio > 0 && monto > 0 && _forma == FormaPago.efectivo) ...[
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('No tengo todo el vuelto'),
-                  subtitle: const Text(
-                    'Lo que falta queda a favor del cliente y se descuenta en '
-                    'su próxima entrega.',
-                  ),
-                  value: _sinVuelto,
-                  onChanged: (v) => setState(() {
-                    _sinVuelto = v;
-                    _vueltoDado.text = '0';
-                  }),
-                ),
-                if (_sinVuelto) ...[
-                  CampoNumero(
-                    controller: _vueltoDado,
-                    etiqueta: 'Vuelto que sí le doy',
-                    sufijo: 'USD',
-                    onChanged: (_) => setState(() {}),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      'Queda pendiente: '
-                      '${dinero(redondear(cambio - (leerOpcional(_vueltoDado.text) ?? 0).clamp(0, cambio)))} '
-                      'a favor de ${c?.nombre ?? 'el cliente'}',
-                      style: t.titleMedium?.copyWith(color: cs.error),
-                    ),
+                if (!p.entregado) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: () => _pendiente(p),
+                    icon: const Icon(Icons.schedule),
+                    label: const Text('Entregar y dejar pendiente'),
                   ),
                 ],
               ],
-              const SizedBox(height: 12),
-              FilledButton.icon(
-                onPressed: () => _cobrar(p),
-                icon: const Icon(Icons.payments),
-                label: Text(
-                  p.entregado ? 'Registrar pago' : 'Entregar y cobrar',
+              if (saldo == 0 && !p.entregado && p.valor > 0 && !sinPesar) ...[
+                const SizedBox(height: 12),
+                Text(
+                  favor > 0
+                      ? 'Se paga completo con su saldo a favor (${dinero(favor)}).'
+                      : 'Este pedido ya está pagado.',
                 ),
-              ),
-              if (!p.entregado) ...[
                 const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  onPressed: () => _pendiente(p),
-                  icon: const Icon(Icons.schedule),
-                  label: const Text('Entregar y dejar pendiente'),
-                ),
-              ],
-            ],
-            if (saldo == 0 && !p.entregado && p.valor > 0 && !sinPesar) ...[
-              const SizedBox(height: 12),
-              Text(
-                favor > 0
-                    ? 'Se paga completo con su saldo a favor (${dinero(favor)}).'
-                    : 'Este pedido ya está pagado.',
-              ),
-              const SizedBox(height: 8),
-              FilledButton.icon(
-                onPressed: () {
-                  final store = StoreScope.read(context);
-                  store.hacer((n) {
-                    n.aplicarSaldoAFavor(store.uid, p);
-                    n.marcarEntregado(store.uid, p);
-                  });
-                  aviso(context, 'Entregado · pagado');
-                },
-                icon: const Icon(Icons.check_circle),
-                label: const Text('Marcar como entregado'),
-              ),
-            ],
-            if (p.entregado && favor > 0 && saldo == 0)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: FilledButton.icon(
+                FilledButton.icon(
                   onPressed: () {
                     final store = StoreScope.read(context);
-                    var usado = 0.0;
-                    store.hacer(
-                      (n) => usado = n.aplicarSaldoAFavor(store.uid, p),
-                    );
-                    aviso(
-                      context,
-                      'Descontado ${dinero(usado)} de su saldo a favor',
-                    );
+                    store.hacer((n) {
+                      n.aplicarSaldoAFavor(store.uid, p);
+                      n.marcarEntregado(store.uid, p);
+                    });
+                    aviso(context, 'Entregado · pagado');
                   },
-                  icon: const Icon(Icons.savings),
-                  label: Text('Pagar con su saldo a favor (${dinero(favor)})'),
+                  icon: const Icon(Icons.check_circle),
+                  label: const Text('Marcar como entregado'),
                 ),
-              ),
-            if (sinPesar)
-              Card(
-                color: cs.errorContainer,
-                child: const Padding(
-                  padding: EdgeInsets.all(12),
-                  child: Text(
-                    'Falta pesar este pedido. Pide al distribuidor que lo pese, '
-                    'o pésalo y usa «El peso cambió: corregir». '
-                    'No se puede entregar ni cobrar sin peso.',
-                  ),
-                ),
-              ),
-            if (anteriores.isNotEmpty) ...[
-              Titulo('Deudas anteriores: ${dinero(deudaAnterior)}'),
-              for (final x in anteriores)
-                ListTile(
-                  title: Text(
-                    'Pedido #${n.numeroDe(x)} · ${fechaCorta(x.fecha)}',
-                  ),
-                  subtitle: Text(
-                    conSello(
-                      'Valor ${dinero(x.valor)} · abonado ${dinero(n.pagadoDe(x))}',
-                      n,
-                      x,
+              ],
+              if (p.entregado && favor > 0 && saldo == 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: FilledButton.icon(
+                    onPressed: () {
+                      final store = StoreScope.read(context);
+                      var usado = 0.0;
+                      store.hacer(
+                        (n) => usado = n.aplicarSaldoAFavor(store.uid, p),
+                      );
+                      aviso(
+                        context,
+                        'Descontado ${dinero(usado)} de su saldo a favor',
+                      );
+                    },
+                    icon: const Icon(Icons.savings),
+                    label: Text(
+                      'Pagar con su saldo a favor (${dinero(favor)})',
                     ),
                   ),
-                  trailing: FilledButton.tonal(
-                    onPressed: () => _cobrarAnterior(x),
-                    child: Text('Cobrar ${dinero(n.saldoDe(x))}'),
+                ),
+              if (sinPesar)
+                Card(
+                  color: cs.errorContainer,
+                  child: const Padding(
+                    padding: EdgeInsets.all(12),
+                    child: Text(
+                      'Falta pesar este pedido. Pide al distribuidor que lo pese, '
+                      'o pésalo y usa «El peso cambió: corregir». '
+                      'No se puede entregar ni cobrar sin peso.',
+                    ),
                   ),
                 ),
+              if (anteriores.isNotEmpty) ...[
+                Titulo('Deudas anteriores: ${dinero(deudaAnterior)}'),
+                for (final x in anteriores)
+                  ListTile(
+                    title: Text(
+                      'Pedido #${n.numeroDe(x)} · ${fechaCorta(x.fecha)}',
+                    ),
+                    subtitle: Text(
+                      conSello(
+                        'Valor ${dinero(x.valor)} · abonado ${dinero(n.pagadoDe(x))}',
+                        n,
+                        x,
+                      ),
+                    ),
+                    trailing: FilledButton.tonal(
+                      onPressed: () => _cobrarAnterior(x),
+                      child: Text('Cobrar ${dinero(n.saldoDe(x))}'),
+                    ),
+                  ),
+              ],
             ],
+            const SizedBox(height: 24),
           ],
-          const SizedBox(height: 24),
-        ],
+        ),
       ),
     );
   }

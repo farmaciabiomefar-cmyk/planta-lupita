@@ -117,81 +117,90 @@ class _VentaRutaPageState extends State<VentaRutaPage> {
             precioPollo: n.precios.polloPara(c.zona),
             precioMenudencia: n.precios.menudencia,
           );
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Venta en ruta'),
-        actions: const [BotonAyuda('Venta en ruta', ayudaVentaRuta)],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          const Text(
-            'Para vender pollos sobrantes o menudencia a un cliente que no '
-            'hizo pedido. Si solo vende menudencia, deja vacíos pollos y '
-            'peso.',
-          ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            // Se recrea cuando la selección cambia por fuera del selector.
-            key: ValueKey(_clienteId),
-            initialValue: _clienteId,
-            isExpanded: true,
-            decoration: const InputDecoration(
-              labelText: 'Cliente',
-              border: OutlineInputBorder(),
+    return CuidarAlSalir(
+      hayCambios: () =>
+          [_pollos, _libras, _menudencia].any((c) => c.text.trim().isNotEmpty),
+      campos: [_pollos, _libras, _menudencia],
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Venta en ruta'),
+          actions: const [BotonAyuda('Venta en ruta', ayudaVentaRuta)],
+        ),
+        body: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            const Text(
+              'Para vender pollos sobrantes o menudencia a un cliente que no '
+              'hizo pedido. Si solo vende menudencia, deja vacíos pollos y '
+              'peso.',
             ),
-            items: [
-              for (final cl in clientes)
-                DropdownMenuItem(
-                  value: cl.id,
-                  child: Text('${cl.nombre} · ${cl.zona.nombre}'),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              // Se recrea cuando la selección cambia por fuera del selector.
+              key: ValueKey(_clienteId),
+              initialValue: _clienteId,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Cliente',
+                border: OutlineInputBorder(),
+              ),
+              items: [
+                for (final cl in clientes)
+                  DropdownMenuItem(
+                    value: cl.id,
+                    child: Text('${cl.nombre} · ${cl.zona.nombre}'),
+                  ),
+              ],
+              onChanged: (v) => setState(() => _clienteId = v),
+            ),
+            TextButton.icon(
+              onPressed: () async {
+                final nuevo = await editarCliente(context, null);
+                if (nuevo != null && mounted) {
+                  setState(() => _clienteId = nuevo.id);
+                }
+              },
+              icon: const Icon(Icons.person_add),
+              label: const Text('Cliente nuevo'),
+            ),
+            const SizedBox(height: 8),
+            CampoNumero(
+              controller: _pollos,
+              etiqueta: 'Pollos',
+              decimal: false,
+            ),
+            const SizedBox(height: 12),
+            CampoNumero(
+              controller: _libras,
+              etiqueta: 'Peso del pollo',
+              sufijo: 'lb',
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 12),
+            CampoNumero(
+              controller: _menudencia,
+              etiqueta: 'Menudencia',
+              sufijo: 'lb',
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 16),
+            Card(
+              child: ListTile(
+                title: const Text('Valor'),
+                trailing: Text(
+                  dinero(valor),
+                  style: Theme.of(context).textTheme.headlineSmall,
                 ),
-            ],
-            onChanged: (v) => setState(() => _clienteId = v),
-          ),
-          TextButton.icon(
-            onPressed: () async {
-              final nuevo = await editarCliente(context, null);
-              if (nuevo != null && mounted) {
-                setState(() => _clienteId = nuevo.id);
-              }
-            },
-            icon: const Icon(Icons.person_add),
-            label: const Text('Cliente nuevo'),
-          ),
-          const SizedBox(height: 8),
-          CampoNumero(controller: _pollos, etiqueta: 'Pollos', decimal: false),
-          const SizedBox(height: 12),
-          CampoNumero(
-            controller: _libras,
-            etiqueta: 'Peso del pollo',
-            sufijo: 'lb',
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: 12),
-          CampoNumero(
-            controller: _menudencia,
-            etiqueta: 'Menudencia',
-            sufijo: 'lb',
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: 16),
-          Card(
-            child: ListTile(
-              title: const Text('Valor'),
-              trailing: Text(
-                dinero(valor),
-                style: Theme.of(context).textTheme.headlineSmall,
               ),
             ),
-          ),
-          const SizedBox(height: 8),
-          FilledButton.icon(
-            onPressed: _crear,
-            icon: const Icon(Icons.arrow_forward),
-            label: const Text('Continuar al cobro'),
-          ),
-        ],
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              onPressed: _crear,
+              icon: const Icon(Icons.arrow_forward),
+              label: const Text('Continuar al cobro'),
+            ),
+          ],
+        ),
       ),
     );
   }

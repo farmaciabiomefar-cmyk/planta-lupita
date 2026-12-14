@@ -115,18 +115,24 @@ void main() {
     expect(r.pasos.length, greaterThan(70));
   });
 
+  // (tamaño de pantalla, letra del teléfono). En Android la letra puede
+  // estar agrandada hasta el doble en Ajustes → Pantalla.
   final tamanos = {
-    'computadora': const Size(1280, 800),
-    'teléfono': const Size(360, 780),
+    'computadora': (const Size(1280, 800), 1.0),
+    'teléfono': (const Size(360, 780), 1.0),
+    'teléfono con letra grande': (const Size(360, 780), 1.3),
+    'teléfono con letra al máximo': (const Size(360, 780), 2.0),
   };
   for (final tam in tamanos.entries) {
     for (final rol in _menus.keys) {
       testWidgets('Pantallas de ${rol.nombre} en ${tam.key}', (t) async {
         simularDia();
         t.view
-          ..physicalSize = tam.value
+          ..physicalSize = tam.value.$1
           ..devicePixelRatio = 1;
+        t.platformDispatcher.textScaleFactorTestValue = tam.value.$2;
         addTearDown(t.view.reset);
+        addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
         await _abrirComo(t, rol);
         final menu = _menus[rol]!;
         // Abre uno por uno todos los apartados del menú del perfil.
