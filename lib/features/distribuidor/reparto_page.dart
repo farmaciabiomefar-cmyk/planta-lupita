@@ -118,126 +118,137 @@ class _RepartoPageState extends State<RepartoPage> {
         !repartidores.any((u) => u.id == _repartidorId)) {
       _repartidorId = null;
     }
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('Pedido #${n.numeroDe(p)}'),
-        actions: [
-          const BotonAyuda('Pesar y asignar', ayudaReparto),
-          IconButton(
-            tooltip: 'Etiqueta',
-            icon: const Icon(Icons.qr_code_2),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => EtiquetaPage(pedidoId: p.id)),
-            ),
-          ),
-          if (store.esDueno)
+    return CuidarAlSalir(
+      hayCambios: () =>
+          !p.entregado &&
+          (_pollos.text != _inicio['pollos'] ||
+              _libras.text != _inicio['libras'] ||
+              _menudencia.text != _inicio['menudencia'] ||
+              _repartidorId != _inicio['repartidor']),
+      campos: [_pollos, _libras, _menudencia],
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text('Pedido #${n.numeroDe(p)}'),
+          actions: [
+            const BotonAyuda('Pesar y asignar', ayudaReparto),
             IconButton(
-              tooltip: 'Anular pedido',
-              icon: const Icon(Icons.block),
-              onPressed: () => anularPedido(context, p),
-            ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(
-              c?.nombre ?? '—',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            subtitle: Text(
-              '${zona.nombre} · ${dinero(precio)}/lb pollo · ${dinero(precioMen)}/lb menudencia'
-              '${p.entregado ? '\nYa entregado: los precios quedan como estaban' : ''}',
-            ),
-          ),
-          const SizedBox(height: 8),
-          CampoNumero(
-            enabled: !p.entregado,
-            controller: _pollos,
-            etiqueta: 'Pollos',
-            decimal: false,
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: 12),
-          CampoNumero(
-            enabled: !p.entregado,
-            controller: _libras,
-            etiqueta: 'Peso en la balanza',
-            sufijo: 'lb',
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: 12),
-          CampoNumero(
-            enabled: !p.entregado,
-            controller: _menudencia,
-            etiqueta: 'Menudencia',
-            sufijo: 'lb',
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String?>(
-            isExpanded: true,
-            initialValue: _repartidorId,
-            decoration: const InputDecoration(
-              labelText: 'Repartidor',
-              border: OutlineInputBorder(),
-            ),
-            items: [
-              const DropdownMenuItem<String?>(
-                value: null,
-                child: Text('Sin asignar'),
-              ),
-              for (final u in repartidores)
-                DropdownMenuItem<String?>(
-                  value: u.id,
-                  child: Text(
-                    '${u.nombre}${u.zona == null ? '' : ' · ${u.zona!.nombre}'}',
-                  ),
-                ),
-            ],
-            onChanged: p.entregado
-                ? null
-                : (v) => setState(() => _repartidorId = v),
-          ),
-          if (repartidores.isEmpty)
-            const Padding(
-              padding: EdgeInsets.only(top: 8),
-              child: Text(
-                'No hay repartidores. El dueño los crea en Usuarios.',
-              ),
-            ),
-          const SizedBox(height: 16),
-          Card(
-            child: ListTile(
-              title: const Text('Valor a cobrar'),
-              trailing: Text(
-                dinero(valor),
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          FilledButton.icon(
-            onPressed: p.entregado ? null : () => _guardar(p),
-            icon: const Icon(Icons.save),
-            label: const Text('Guardar'),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: () {
-              if (!p.entregado && !_guardar(p)) return;
-              Navigator.of(context).push(
+              tooltip: 'Etiqueta',
+              icon: const Icon(Icons.qr_code_2),
+              onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => EtiquetaPage(pedidoId: p.id)),
-              );
-            },
-            icon: const Icon(Icons.print),
-            label: Text(
-              p.entregado ? 'Ver etiqueta' : 'Guardar y ver etiqueta',
+              ),
             ),
-          ),
-        ],
+            if (store.esDueno)
+              IconButton(
+                tooltip: 'Anular pedido',
+                icon: const Icon(Icons.block),
+                onPressed: () => anularPedido(context, p),
+              ),
+          ],
+        ),
+        body: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(
+                c?.nombre ?? '—',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              subtitle: Text(
+                '${zona.nombre} · ${dinero(precio)}/lb pollo · ${dinero(precioMen)}/lb menudencia'
+                '${p.entregado ? '\nYa entregado: los precios quedan como estaban' : ''}',
+              ),
+            ),
+            const SizedBox(height: 8),
+            CampoNumero(
+              enabled: !p.entregado,
+              controller: _pollos,
+              etiqueta: 'Pollos',
+              decimal: false,
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 12),
+            CampoNumero(
+              enabled: !p.entregado,
+              controller: _libras,
+              etiqueta: 'Peso en la balanza',
+              sufijo: 'lb',
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 12),
+            CampoNumero(
+              enabled: !p.entregado,
+              controller: _menudencia,
+              etiqueta: 'Menudencia',
+              sufijo: 'lb',
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String?>(
+              isExpanded: true,
+              initialValue: _repartidorId,
+              decoration: const InputDecoration(
+                labelText: 'Repartidor',
+                border: OutlineInputBorder(),
+              ),
+              items: [
+                const DropdownMenuItem<String?>(
+                  value: null,
+                  child: Text('Sin asignar'),
+                ),
+                for (final u in repartidores)
+                  DropdownMenuItem<String?>(
+                    value: u.id,
+                    child: Text(
+                      '${u.nombre}${u.zona == null ? '' : ' · ${u.zona!.nombre}'}',
+                    ),
+                  ),
+              ],
+              onChanged: p.entregado
+                  ? null
+                  : (v) => setState(() => _repartidorId = v),
+            ),
+            if (repartidores.isEmpty)
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text(
+                  'No hay repartidores. El dueño los crea en Usuarios.',
+                ),
+              ),
+            const SizedBox(height: 16),
+            Card(
+              child: ListTile(
+                title: const Text('Valor a cobrar'),
+                trailing: Text(
+                  dinero(valor),
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              onPressed: p.entregado ? null : () => _guardar(p),
+              icon: const Icon(Icons.save),
+              label: const Text('Guardar'),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () {
+                if (!p.entregado && !_guardar(p)) return;
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => EtiquetaPage(pedidoId: p.id),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.print),
+              label: Text(
+                p.entregado ? 'Ver etiqueta' : 'Guardar y ver etiqueta',
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 /// Tema "fácil": pensado para personas mayores que usan la app en el
 /// celular. Letra grande, botones grandes y altos, campos amplios, colores
 /// con buen contraste y mensajes que duran lo suficiente para leerlos.
+/// Lo más que se agranda la letra si el teléfono la tiene más grande.
+const letraMaxima = 1.3;
+
 ThemeData temaFacil() {
   final esquema = ColorScheme.fromSeed(seedColor: const Color(0xFFC62828));
   final base = ThemeData(colorScheme: esquema, useMaterial3: true);

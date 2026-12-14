@@ -223,3 +223,39 @@ class BotonAyuda extends StatelessWidget {
     );
   }
 }
+
+/// Si la persona escribió algo y no lo guardó, el botón "atrás" del
+/// teléfono (o la flecha de arriba) pregunta antes de salir, para que no se
+/// pierda sin querer. [hayCambios] se vuelve a revisar cuando cambian los
+/// [campos] o cuando la pantalla se redibuja.
+class CuidarAlSalir extends StatelessWidget {
+  const CuidarAlSalir({
+    super.key,
+    required this.hayCambios,
+    this.campos = const [],
+    required this.child,
+  });
+
+  final bool Function() hayCambios;
+  final List<Listenable> campos;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge(campos),
+    builder: (context, _) => PopScope<Object?>(
+      canPop: !hayCambios(),
+      onPopInvokedWithResult: (salio, _) async {
+        if (salio) return;
+        final salir = await confirmar(
+          context,
+          '¿Salir sin guardar?',
+          'Lo que escribiste en esta pantalla todavía no se guardó. '
+              'Si sales, se pierde.',
+        );
+        if (salir && context.mounted) Navigator.of(context).pop();
+      },
+      child: child,
+    ),
+  );
+}

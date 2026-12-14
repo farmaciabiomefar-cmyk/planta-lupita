@@ -54,77 +54,81 @@ class _CargaPageState extends State<CargaPage> {
         .where((m) => m.tipo == TipoMovimiento.carga && m.fecha == f)
         .toList();
     final t = Theme.of(context).textTheme;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Carga al camión'),
-        actions: const [BotonAyuda('Cómo contar la carga', ayudaCarga)],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Center(child: Text('$_cuenta', style: t.displayLarge)),
-          Center(
-            child: Text('pollos en esta carga · $_carretillas carretillas'),
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-            height: 64,
-            child: FilledButton.icon(
-              onPressed: () => _sumar(15, carretilla: true),
-              icon: const Icon(Icons.add),
-              label: const Text(
-                'Carretilla (+15)',
-                style: TextStyle(fontSize: 20),
+    return CuidarAlSalir(
+      hayCambios: () => _cuenta > 0,
+      campos: const [],
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Carga al camión'),
+          actions: const [BotonAyuda('Cómo contar la carga', ayudaCarga)],
+        ),
+        body: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Center(child: Text('$_cuenta', style: t.displayLarge)),
+            Center(
+              child: Text('pollos en esta carga · $_carretillas carretillas'),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              height: 64,
+              child: FilledButton.icon(
+                onPressed: () => _sumar(15, carretilla: true),
+                icon: const Icon(Icons.add),
+                label: const Text(
+                  'Carretilla (+15)',
+                  style: TextStyle(fontSize: 20),
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              for (final q in [5, 1, -1, -5])
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.all(4),
-                    child: OutlinedButton(
-                      onPressed: () => _sumar(q),
-                      child: Text(q > 0 ? '+$q' : '$q'),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                for (final q in [5, 1, -1, -5])
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: OutlinedButton(
+                        onPressed: () => _sumar(q),
+                        child: Text(q > 0 ? '+$q' : '$q'),
+                      ),
                     ),
                   ),
+              ],
+            ),
+            TextButton(
+              onPressed: () => setState(() {
+                _cuenta = 0;
+                _carretillas = 0;
+              }),
+              child: const Text('Empezar de cero'),
+            ),
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              onPressed: _guardar,
+              icon: const Icon(Icons.save),
+              label: const Text('Guardar carga'),
+            ),
+            const Titulo('Cargas de hoy'),
+            if (cargas.isEmpty) const Vacio('Todavía no hay cargas hoy'),
+            for (final m in cargas)
+              ListTile(
+                leading: const Icon(Icons.fire_truck),
+                title: Text('${m.cantidad} pollos'),
+                subtitle: Text(
+                  '${fechaHora(m.creado)} · ${n.nombreUsuario(m.usuarioId)}',
                 ),
-            ],
-          ),
-          TextButton(
-            onPressed: () => setState(() {
-              _cuenta = 0;
-              _carretillas = 0;
-            }),
-            child: const Text('Empezar de cero'),
-          ),
-          const SizedBox(height: 8),
-          FilledButton.icon(
-            onPressed: _guardar,
-            icon: const Icon(Icons.save),
-            label: const Text('Guardar carga'),
-          ),
-          const Titulo('Cargas de hoy'),
-          if (cargas.isEmpty) const Vacio('Todavía no hay cargas hoy'),
-          for (final m in cargas)
-            ListTile(
-              leading: const Icon(Icons.fire_truck),
-              title: Text('${m.cantidad} pollos'),
-              subtitle: Text(
-                '${fechaHora(m.creado)} · ${n.nombreUsuario(m.usuarioId)}',
               ),
-            ),
-          if (cargas.isNotEmpty)
-            ListTile(
-              title: const Text('Stock del día'),
-              trailing: Text(
-                '${n.stockDelDia(f)} pollos',
-                style: t.titleMedium,
+            if (cargas.isNotEmpty)
+              ListTile(
+                title: const Text('Stock del día'),
+                trailing: Text(
+                  '${n.stockDelDia(f)} pollos',
+                  style: t.titleMedium,
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
