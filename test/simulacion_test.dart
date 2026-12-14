@@ -89,6 +89,22 @@ Future<void> _abrirApartado(WidgetTester t, String titulo) async {
   expect(find.byKey(menuInicio), findsNothing, reason: 'No abrió $titulo');
 }
 
+/// Desplaza la lista principal de la pantalla hasta ver [f] y lo toca.
+Future<void> _bajarYTocar(WidgetTester t, Finder f) async {
+  await t.scrollUntilVisible(
+    f,
+    200,
+    scrollable: find
+        .byWidgetPredicate(
+          (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+        )
+        .last,
+  );
+  await t.pumpAndSettle();
+  await t.tap(f);
+  await t.pumpAndSettle();
+}
+
 void main() {
   test('Día completo: todos los cálculos y reglas', () {
     final r = simularDia();
@@ -127,8 +143,7 @@ void main() {
         // Detalles de un pedido con datos reales.
         if (abiertos.contains('Pedidos y reparto')) {
           await _abrirApartado(t, 'Pedidos y reparto');
-          await t.tap(find.text('Doña Lupe').first);
-          await t.pumpAndSettle();
+          await _bajarYTocar(t, find.text('Doña Lupe').first);
           expect(find.text('Pedido #1'), findsOneWidget);
           await t.tap(find.byTooltip('Etiqueta'));
           await t.pumpAndSettle();
@@ -138,8 +153,7 @@ void main() {
         }
         if (abiertos.contains('Entregas')) {
           await _abrirApartado(t, 'Entregas');
-          await t.tap(find.text('Doña Lupe').first);
-          await t.pumpAndSettle();
+          await _bajarYTocar(t, find.text('Doña Lupe').first);
           expect(find.textContaining('Doña Lupe'), findsWidgets);
           await _volver(t);
           await _volver(t);
