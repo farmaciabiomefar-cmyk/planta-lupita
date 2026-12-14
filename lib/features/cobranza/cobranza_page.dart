@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../app/graficos.dart';
 import '../../app/ayudas.dart';
 import '../../app/formato.dart';
 import '../../app/store.dart';
@@ -98,17 +99,16 @@ class _CobranzaPageState extends State<CobranzaPage> {
           if (vueltos.isNotEmpty) ...[
             const Titulo('Vueltos pendientes (dinero a favor del cliente)'),
             for (final p in vueltos)
-              ListTile(
-                dense: true,
-                leading: const Icon(Icons.savings),
-                title: Text(
-                  '${n.nombreCliente(p.clienteId)} · ${dinero(n.excedenteDe(p))}',
-                ),
-                subtitle: Text(
-                  'Entrega #${n.numeroDe(p)} del ${fechaCorta(p.fecha)} · '
-                  '${n.nombreUsuario(p.entregadoPor ?? p.repartidorId)} · '
-                  'se descuenta en su próxima entrega',
-                ),
+              Fila(
+                icono: Icons.savings,
+                color: const Color(0xFF00838F),
+                titulo: n.nombreCliente(p.clienteId),
+                detalle:
+                    'Entrega #${n.numeroDe(p)} del ${fechaCorta(p.fecha)} · '
+                    '${n.nombreUsuario(p.entregadoPor ?? p.repartidorId)} · '
+                    'se descuenta en su próxima entrega',
+                derecha: dinero(n.excedenteDe(p)),
+                colorDerecha: const Color(0xFF00838F),
               ),
           ],
           const SizedBox(height: 24),
@@ -132,6 +132,10 @@ class _Deudor extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final mensaje = mensajeCobro(n, cliente, pedidos);
     return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: rojo, width: 2),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -139,6 +143,12 @@ class _Deudor extends StatelessWidget {
           children: [
             Row(
               children: [
+                const CircleAvatar(
+                  radius: 24,
+                  backgroundColor: rojo,
+                  child: Icon(Icons.money_off, color: Colors.white, size: 28),
+                ),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     cliente.nombre,
@@ -147,9 +157,10 @@ class _Deudor extends StatelessWidget {
                 ),
                 Text(
                   'Debe ${dinero(total)}',
-                  style: TextStyle(
-                    color: cs.error,
-                    fontWeight: FontWeight.bold,
+                  style: const TextStyle(
+                    color: rojo,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 19,
                   ),
                 ),
               ],

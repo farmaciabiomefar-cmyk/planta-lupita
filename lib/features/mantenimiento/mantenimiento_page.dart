@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../app/ayudas.dart';
+import '../../app/graficos.dart';
 import '../../app/sellos.dart';
 import '../../app/anular.dart';
 import '../../app/formato.dart';
@@ -36,7 +38,10 @@ class _MantenimientoPageState extends State<MantenimientoPage> {
           n.nombreCliente(p.clienteId).toLowerCase().contains(_buscar);
     }).toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('Mantenimiento')),
+      appBar: AppBar(
+        title: const Text('Mantenimiento'),
+        actions: const [BotonAyuda('Mantenimiento', ayudaMantenimiento)],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
@@ -68,7 +73,10 @@ class _MantenimientoPageState extends State<MantenimientoPage> {
               ),
             ),
           ListTile(
-            leading: const Icon(Icons.cloud_upload),
+            leading: const CircleAvatar(
+              backgroundColor: Color(0xFF1565C0),
+              child: Icon(Icons.cloud_upload, color: Colors.white),
+            ),
             title: const Text('Reintentar envío ahora'),
             subtitle: Text(
               store.porEnviar == 0
@@ -82,7 +90,10 @@ class _MantenimientoPageState extends State<MantenimientoPage> {
             },
           ),
           ListTile(
-            leading: const Icon(Icons.save_alt),
+            leading: const CircleAvatar(
+              backgroundColor: Color(0xFF2E7D32),
+              child: Icon(Icons.save_alt, color: Colors.white),
+            ),
             title: const Text('Copiar respaldo completo'),
             subtitle: const Text(
               'Copia todos los datos (formato JSON) para guardarlos en un archivo.',
@@ -97,7 +108,13 @@ class _MantenimientoPageState extends State<MantenimientoPage> {
           const Titulo('Usuarios'),
           for (final u in n.usuarios)
             ListTile(
-              leading: Icon(u.activo ? Icons.person : Icons.person_off),
+              leading: CircleAvatar(
+                backgroundColor: u.activo ? colorDeRol(u.rol) : Colors.grey,
+                child: Icon(
+                  u.activo ? iconoDeRol(u.rol) : Icons.person_off,
+                  color: Colors.white,
+                ),
+              ),
               title: Text(u.nombre),
               subtitle: Text(
                 conSello(
@@ -152,7 +169,15 @@ class _MantenimientoPageState extends State<MantenimientoPage> {
           ),
           for (final p in encontrados.take(_mostrar))
             ListTile(
-              dense: true,
+              leading: CircleAvatar(
+                backgroundColor: p.anulado
+                    ? Colors.grey
+                    : colorDePedido(p, n.estadoDe(p)).$1,
+                child: Icon(
+                  p.anulado ? Icons.block : colorDePedido(p, n.estadoDe(p)).$2,
+                  color: Colors.white,
+                ),
+              ),
               title: Text(
                 '#${n.numeroDe(p)} · ${n.nombreCliente(p.clienteId)} · ${fechaCorta(p.fecha)}',
               ),

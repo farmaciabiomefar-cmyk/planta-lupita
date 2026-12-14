@@ -91,8 +91,18 @@ ThemeData temaFacil() {
     listTileTheme: const ListTileThemeData(
       minVerticalPadding: 12,
       contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      titleTextStyle: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-      subtitleTextStyle: TextStyle(fontSize: 16),
+      titleTextStyle: TextStyle(
+        fontSize: 18,
+        fontWeight: FontWeight.w600,
+        color: Colors.black87,
+      ),
+      subtitleTextStyle: TextStyle(fontSize: 16, color: Colors.black87),
+      // Lo de la derecha (montos, totales) venía muy chico por defecto.
+      leadingAndTrailingTextStyle: TextStyle(
+        fontSize: 17,
+        fontWeight: FontWeight.w700,
+        color: Colors.black87,
+      ),
       minLeadingWidth: 32,
     ),
     cardTheme: CardThemeData(
@@ -128,5 +138,26 @@ ThemeData temaFacil() {
       visualDensity: VisualDensity.standard,
     ),
     dividerTheme: const DividerThemeData(thickness: 1.2),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        minimumSize: const WidgetStatePropertyAll(Size(48, 54)),
+        textStyle: const WidgetStatePropertyAll(
+          TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+        ),
+        side: WidgetStatePropertyAll(
+          BorderSide(color: esquema.primary, width: 1.5),
+        ),
+      ),
+    ),
+    expansionTileTheme: const ExpansionTileThemeData(
+      tilePadding: EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+    ),
+    tooltipTheme: const TooltipThemeData(
+      textStyle: TextStyle(fontSize: 16, color: Colors.white),
+      waitDuration: Duration(milliseconds: 300),
+    ),
+    dropdownMenuTheme: const DropdownMenuThemeData(
+      textStyle: TextStyle(fontSize: 18),
+    ),
   );
 }

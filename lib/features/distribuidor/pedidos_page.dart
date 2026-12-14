@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/ayudas.dart';
 import '../../app/sellos.dart';
 import '../../app/formato.dart';
+import '../../app/graficos.dart';
 import '../../app/store.dart';
 import '../../app/widgets.dart';
 import '../../data/modelos.dart';
@@ -114,41 +115,111 @@ class _PedidosPageState extends State<PedidosPage> {
           const Titulo('Pedidos'),
           if (lista.isEmpty) const Vacio('No hay pedidos para esta fecha'),
           for (final p in lista)
-            Card(
-              child: ListTile(
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => RepartoPage(pedidoId: p.id),
+            Builder(
+              builder: (context) {
+                // Cómo va el pedido, con su color.
+                final (color, icono, estado) = p.anulado
+                    ? (Colors.grey, Icons.block, 'Anulado')
+                    : p.entregado
+                    ? (verde, Icons.check_circle, 'Entregado')
+                    : p.pollos > 0 && p.librasPollo <= 0
+                    ? (naranja, Icons.scale, 'Falta pesar')
+                    : p.repartidorId == null
+                    ? (naranja, Icons.person_search, 'Falta repartidor')
+                    : (const Color(0xFF1565C0), Icons.local_shipping, 'Listo');
+                return Card(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(color: color, width: 2),
                   ),
-                ),
-                leading: CircleAvatar(child: Text(n.numeroDe(p))),
-                title: Text(n.nombreCliente(p.clienteId)),
-                subtitle: Text(
-                  conSello(
-                    [
-                      '${p.pollos} pollos',
-                      if (p.librasPollo > 0) lb(p.librasPollo),
-                      if (p.librasMenudencia > 0)
-                        'menudencia ${lb(p.librasMenudencia)}',
-                      'Repartidor: ${p.repartidorId == null ? 'sin asignar' : n.nombreUsuario(p.repartidorId)}',
-                      p.origen.nombre,
-                    ].join(' · '),
-                    n,
-                    p,
-                  ),
-                ),
-                trailing: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(p.valor > 0 ? dinero(p.valor) : 'Sin pesar'),
-                    Text(
-                      p.entregado ? 'Entregado' : n.estadoDe(p).nombre,
-                      style: Theme.of(context).textTheme.bodySmall,
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => RepartoPage(pedidoId: p.id),
+                      ),
                     ),
-                  ],
-                ),
-              ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 26,
+                            backgroundColor: color,
+                            child: Icon(icono, color: Colors.white, size: 28),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  n.nombreCliente(p.clienteId),
+                                  style: const TextStyle(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Wrap(
+                                  spacing: 12,
+                                  runSpacing: 4,
+                                  children: [
+                                    DatoIcono(Icons.tag, n.numeroDe(p)),
+                                    DatoIcono(
+                                      Icons.egg_alt,
+                                      '${p.pollos} pollos',
+                                    ),
+                                    if (p.librasPollo > 0)
+                                      DatoIcono(Icons.scale, lb(p.librasPollo)),
+                                    if (p.librasMenudencia > 0)
+                                      DatoIcono(
+                                        Icons.restaurant,
+                                        'menud. ${lb(p.librasMenudencia)}',
+                                      ),
+                                    DatoIcono(
+                                      Icons.local_shipping,
+                                      p.repartidorId == null
+                                          ? 'sin repartidor'
+                                          : n.nombreUsuario(p.repartidorId),
+                                    ),
+                                    DatoIcono(
+                                      Icons.call_received,
+                                      p.origen.nombre,
+                                    ),
+                                  ],
+                                ),
+                                if (sello(n, p).isNotEmpty)
+                                  Text(
+                                    sello(n, p),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall,
+                                  ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                p.valor > 0 ? dinero(p.valor) : 'Sin pesar',
+                                style: const TextStyle(
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              EtiquetaEstado(estado, color),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
             ),
         ],
       ),

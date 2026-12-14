@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/graficos.dart';
 import '../../app/ayudas.dart';
 import '../../app/sellos.dart';
 import '../../app/formato.dart';
@@ -63,14 +64,16 @@ class SobrantesPage extends StatelessWidget {
           const Titulo('Registros'),
           if (regs.isEmpty) const Vacio('Sin registros hoy'),
           for (final m in regs)
-            ListTile(
-              leading: Icon(
-                m.detalle == destinoVenta ? Icons.sell : Icons.ac_unit,
-              ),
-              title: Text('${m.cantidad} pollos · ${m.detalle}'),
-              subtitle: Text(
-                '${fechaHora(m.creado)} · ${n.nombreUsuario(m.usuarioId)}',
-              ),
+            Fila(
+              icono: m.detalle == destinoVenta
+                  ? Icons.storefront
+                  : Icons.ac_unit,
+              color: m.detalle == destinoVenta
+                  ? const Color(0xFF00796B)
+                  : const Color(0xFF0277BD),
+              titulo: '${m.cantidad} pollos',
+              detalle:
+                  '${m.detalle}\n${fechaHora(m.creado)} · ${n.nombreUsuario(m.usuarioId)}',
             ),
         ],
       ),

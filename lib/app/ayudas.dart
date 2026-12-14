@@ -81,3 +81,57 @@ const ayudaClientes = [
       '"Guardar".',
   'Solo la dueña y la administradora pueden eliminar clientes.',
 ];
+
+const ayudaReportes = [
+  'Arriba eliges: Hoy, 7 días o Este mes.',
+  'Los recuadros muestran ventas, cobros y stock. El rojo es lo que falta '
+      'cobrar.',
+  'Más abajo ves cuánto cobró cada repartidor y quién debe.',
+  'Toca un cliente que debe para ver sus pedidos.',
+];
+
+const ayudaPanel = [
+  'Es el resumen de cómo va el día.',
+  'Cada recuadro tiene un dibujo y un color: verde es dinero cobrado, rojo '
+      'es lo que falta o se debe.',
+  'Para ver otros días entra a Reportes.',
+];
+
+const ayudaUsuarios = [
+  'Aquí están las personas que usan la app, cada una con el color de su '
+      'puesto.',
+  'Para agregar a alguien toca "Nuevo usuario", escribe su nombre, elige '
+      'su puesto y su PIN.',
+  'Toca a una persona para cambiar su nombre, su puesto o desactivarla.',
+];
+
+const ayudaPrecios = [
+  'Escribe el precio de la libra de pollo en Guayzimi, fuera de Guayzimi '
+      'y el de la menudencia.',
+  'Toca "Guardar precios". Los pedidos nuevos usan estos precios.',
+  'Los pedidos ya entregados conservan el precio con el que se cobraron.',
+];
+
+const ayudaProveedores = [
+  'Aquí están los que nos venden los pollos vivos.',
+  'Para agregar uno toca el botón de nuevo proveedor.',
+  'Toca un proveedor para corregir su nombre o teléfono.',
+];
+
+const ayudaAjustes = [
+  'Aquí se cambia el nombre de la planta y la impresora de etiquetas.',
+  'Marca qué datos salen en la etiqueta y toca guardar.',
+];
+
+const ayudaHistorial = [
+  'Aquí sale todo lo que se hizo en la app: qué, quién y a qué hora.',
+  'Cada cosa tiene su dibujo: dinero en verde, pedidos en azul, lo anulado '
+      'en rojo.',
+  'Lo más nuevo sale arriba.',
+];
+
+const ayudaMantenimiento = [
+  'Herramientas para revisar y arreglar el sistema.',
+  'Si algo no se envía, toca "Reintentar envío ahora".',
+  'Desde aquí se puede restablecer el PIN de una persona a 1234.',
+];

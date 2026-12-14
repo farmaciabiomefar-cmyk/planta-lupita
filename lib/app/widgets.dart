@@ -93,7 +93,61 @@ class CampoNumero extends StatelessWidget {
   }
 }
 
-/// Tarjeta pequeña con un dato y su etiqueta.
+/// Ícono y color de un dato según lo que dice su etiqueta, para que se
+/// reconozca de un vistazo en todas las pantallas.
+(IconData, Color) _aspecto(String etiqueta) {
+  final e = etiqueta.toLowerCase();
+  bool tiene(List<String> palabras) => palabras.any(e.contains);
+  if (tiene(['muerto', 'baja', 'descart'])) {
+    return (Icons.heart_broken, const Color(0xFFB71C1C));
+  }
+  if (tiene(['falta', 'faltante'])) {
+    return (Icons.warning_amber, const Color(0xFFC62828));
+  }
+  if (tiene(['vuelto']))
+    return (Icons.currency_exchange, const Color(0xFFC62828));
+  if (tiene(['deben', 'por cobrar', 'pendiente', 'sin pago', 'abono'])) {
+    return (Icons.money_off, const Color(0xFFC62828));
+  }
+  if (tiene(['saldo a favor'])) return (Icons.savings, const Color(0xFF00838F));
+  if (tiene(['transferencia'])) {
+    return (Icons.account_balance, const Color(0xFF1565C0));
+  }
+  if (tiene(['efectivo', 'cobrado', 'pagos'])) {
+    return (Icons.payments, const Color(0xFF2E7D32));
+  }
+  if (tiene(['refrigera'])) return (Icons.ac_unit, const Color(0xFF0277BD));
+  if (tiene(['publicado'])) return (Icons.storefront, const Color(0xFF00796B));
+  if (tiene(['sobrante', 'sin destino'])) {
+    return (Icons.inventory_2, const Color(0xFF00838F));
+  }
+  if (tiene(['cargado', 'camión', 'stock del día'])) {
+    return (Icons.local_shipping, const Color(0xFF5D4037));
+  }
+  if (tiene(['asignado']))
+    return (Icons.assignment_ind, const Color(0xFF1565C0));
+  if (tiene(['entrega', 'sin entregar'])) {
+    return (Icons.local_shipping, const Color(0xFFE65100));
+  }
+  if (tiene(['faenado'])) return (Icons.content_cut, const Color(0xFFEF6C00));
+  if (tiene(['vivo', 'ingresado']))
+    return (Icons.egg_alt, const Color(0xFFEF6C00));
+  if (tiene(['libra'])) return (Icons.scale, const Color(0xFF6D4C41));
+  if (tiene(['pollo'])) return (Icons.egg_alt, const Color(0xFFEF6C00));
+  if (tiene(['pedido'])) return (Icons.assignment, const Color(0xFF1565C0));
+  if (tiene(['cliente'])) return (Icons.people, const Color(0xFFAD1457));
+  if (tiene(['usuario']))
+    return (Icons.manage_accounts, const Color(0xFF455A64));
+  if (tiene(['cambio', 'enviar'])) {
+    return (Icons.cloud_upload, const Color(0xFF455A64));
+  }
+  if (tiene(['estado'])) return (Icons.info, const Color(0xFF455A64));
+  return (Icons.circle, const Color(0xFF455A64));
+}
+
+/// Recuadro con un dato: ícono y color según lo que es, etiqueta y el
+/// número grande. Si [color] llega (por ejemplo rojo porque hay deuda), el
+/// número se pinta de ese color.
 class Dato extends StatelessWidget {
   const Dato(this.etiqueta, this.valor, {super.key, this.color});
 
@@ -103,26 +157,45 @@ class Dato extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
+    final (icono, tono) = _aspecto(etiqueta);
     return SizedBox(
       width: 170,
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(etiqueta, style: t.bodySmall),
-              const SizedBox(height: 4),
-              Text(
-                valor,
-                style: t.titleLarge?.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.w600,
+      child: Container(
+        margin: const EdgeInsets.all(3),
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: tono.withValues(alpha: 0.09),
+          borderRadius: BorderRadius.circular(16),
+          border: Border(left: BorderSide(color: tono, width: 6)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icono, color: tono, size: 26),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    etiqueta,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              valor,
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w800,
+                color: color ?? Colors.black87,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -135,13 +208,32 @@ class Titulo extends StatelessWidget {
   final String texto;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
-    child: Text(
-      texto,
-      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 20),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.primary;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(0, 18, 4, 8),
+      child: Row(
+        children: [
+          Container(
+            width: 6,
+            height: 26,
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(3),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              texto,
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontSize: 21, color: color),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class Vacio extends StatelessWidget {
