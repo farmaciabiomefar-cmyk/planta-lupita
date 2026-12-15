@@ -37,7 +37,7 @@ class PollosVivosPage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
-          const AvisoFaenamiento(),
+          const AvisoFaenamiento(enPollosVivos: true),
           Wrap(
             children: [
               Dato('Vivos en el camal', '${n.stockVivoActual}'),

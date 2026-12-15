@@ -208,8 +208,11 @@ class Dato extends StatelessWidget {
     var (icono, tono) = _aspecto(etiqueta);
     // Un cero en algo malo (deudas, muertos, faltantes) es buena noticia:
     // va en verde, no en rojo.
+    // (También "sin asignar", "sin entregar", "sin destino" en cero.)
     final esRojo =
-        tono == const Color(0xFFC62828) || tono == const Color(0xFFB71C1C);
+        tono == const Color(0xFFC62828) ||
+        tono == const Color(0xFFB71C1C) ||
+        etiqueta.toLowerCase().startsWith('sin ');
     if (esRojo && _cero.hasMatch(valor.trim())) {
       tono = const Color(0xFF2E7D32);
     }

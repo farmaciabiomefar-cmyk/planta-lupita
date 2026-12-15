@@ -57,17 +57,33 @@ class _AvisoSinEnviarState extends State<AvisoSinEnviar> {
     final store = StoreScope.of(context);
     final desde = store.sinEnviarDesde;
     final cuanto = desde == null ? null : DateTime.now().difference(desde);
-    if (cuanto == null ||
-        cuanto < AvisoSinEnviar.espera ||
-        store.porEnviar == 0 ||
-        store.actual == null) {
-      return widget.child;
+    final visible =
+        cuanto != null &&
+        cuanto >= AvisoSinEnviar.espera &&
+        store.porEnviar > 0 &&
+        store.actual != null;
+    // Siempre la misma forma del árbol (ver AvisoActualizacion): que el
+    // aviso aparezca o se vaya no debe cerrar las pantallas abiertas.
+    if (!visible) {
+      return Column(
+        children: [
+          const SizedBox.shrink(),
+          Expanded(
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: false,
+              child: widget.child,
+            ),
+          ),
+        ],
+      );
     }
-    final rojo = cuanto >= AvisoSinEnviar.urgente;
+    final tiempo = cuanto;
+    final rojo = tiempo >= AvisoSinEnviar.urgente;
     final texto =
         '${store.porEnviar} '
         '${store.porEnviar == 1 ? 'cambio sin enviar' : 'cambios sin enviar'} '
-        'hace ${_hace(cuanto)}. Están guardados en este equipo: busca señal '
+        'hace ${_hace(tiempo)}. Están guardados en este equipo: busca señal '
         'para que suban y no lo apagues ni borres sus datos.';
     return Column(
       children: [

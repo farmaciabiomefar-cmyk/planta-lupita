@@ -92,7 +92,7 @@ class _ReportesPageState extends State<ReportesPage> {
                       '${x.pedidos} pedidos · ${x.pollos} pollos · ${lb(x.libras)}',
                   derecha: 'Cobró ${dinero(x.cobrado)}',
                   colorDerecha: verde,
-                  derechaAbajo: 'Debe ${dinero(x.pendiente)}',
+                  derechaAbajo: 'Falta cobrar ${dinero(x.pendiente)}',
                   colorDerechaAbajo: x.pendiente > 0 ? rojo : Colors.black54,
                 );
               },
