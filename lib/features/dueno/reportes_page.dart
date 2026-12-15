@@ -2,13 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../../app/ayudas.dart';
 import '../../app/formato.dart';
+import '../../app/sellos.dart';
 import '../../app/graficos.dart';
 import '../../app/store.dart';
 import '../../app/widgets.dart';
 import '../../data/modelos.dart';
 import '../repartidor/entrega_page.dart';
 
-enum _Periodo { dia, semana, mes }
+enum _Periodo { dia, ayer, semana, mes, otro }
 
 class ReportesPage extends StatefulWidget {
   const ReportesPage({super.key});
@@ -19,6 +20,25 @@ class ReportesPage extends StatefulWidget {
 
 class _ReportesPageState extends State<ReportesPage> {
   var _periodo = _Periodo.dia;
+  DateTime _otro = DateTime.now(); // día elegido en el calendario
+
+  Future<void> _elegirDia() async {
+    final ahora = DateTime.now();
+    final d = await showDatePicker(
+      context: context,
+      initialDate: _otro,
+      firstDate: DateTime(ahora.year - 2),
+      lastDate: ahora,
+      helpText: 'Elige el día',
+      cancelText: 'Cancelar',
+      confirmText: 'Ver ese día',
+    );
+    if (d == null || !mounted) return;
+    setState(() {
+      _otro = d;
+      _periodo = _Periodo.otro;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -28,9 +48,14 @@ class _ReportesPageState extends State<ReportesPage> {
     final rol = StoreScope.of(context).actual?.rol;
     final puedeCobrar = rol == Rol.dueno || rol == Rol.mantenimiento;
     final ahora = DateTime.now();
-    final hasta = fechaDe(ahora);
+    final ayer = fechaDe(ahora.subtract(const Duration(days: 1)));
+    final hasta = switch (_periodo) {
+      _Periodo.ayer => ayer,
+      _Periodo.otro => fechaDe(_otro),
+      _ => fechaDe(ahora),
+    };
     final desde = switch (_periodo) {
-      _Periodo.dia => hasta,
+      _Periodo.dia || _Periodo.ayer || _Periodo.otro => hasta,
       _Periodo.semana => fechaDe(ahora.subtract(const Duration(days: 6))),
       _Periodo.mes => fechaDe(DateTime(ahora.year, ahora.month, 1)),
     };
@@ -46,18 +71,41 @@ class _ReportesPageState extends State<ReportesPage> {
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
-          SegmentedButton<_Periodo>(
-            segments: const [
-              ButtonSegment(value: _Periodo.dia, label: Text('Hoy')),
-              ButtonSegment(value: _Periodo.semana, label: Text('7 días')),
-              ButtonSegment(value: _Periodo.mes, label: Text('Este mes')),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              for (final (p, t) in [
+                (_Periodo.dia, 'Hoy'),
+                (_Periodo.ayer, 'Ayer'),
+                (_Periodo.semana, '7 días'),
+                (_Periodo.mes, 'Este mes'),
+              ])
+                ChoiceChip(
+                  label: Text(t),
+                  selected: _periodo == p,
+                  onSelected: (_) => setState(() => _periodo = p),
+                ),
+              ChoiceChip(
+                avatar: const Icon(Icons.calendar_month, size: 20),
+                label: Text(
+                  _periodo == _Periodo.otro
+                      ? fechaCorta(fechaDe(_otro))
+                      : 'Elegir día',
+                ),
+                selected: _periodo == _Periodo.otro,
+                onSelected: (_) => _elegirDia(),
+              ),
             ],
-            selected: {_periodo},
-            onSelectionChanged: (s) => setState(() => _periodo = s.first),
           ),
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Text('Del ${fechaCorta(desde)} al ${fechaCorta(hasta)}'),
+            child: Text(
+              desde == hasta
+                  ? diaConNombre(desde)
+                  : 'Del ${fechaCorta(desde)} al ${fechaCorta(hasta)}',
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+            ),
           ),
           const Titulo('Ventas'),
           Wrap(
@@ -184,8 +232,12 @@ class _ReportesPageState extends State<ReportesPage> {
                           )
                         : null,
                     titulo: 'Pedido #${n.numeroDe(p)} · ${fechaCorta(p.fecha)}',
-                    detalle:
-                        'Valor ${dinero(p.valor)} · abonado ${dinero(n.pagadoDe(p))}',
+                    detalle: [
+                      'Valor ${dinero(p.valor)} · abonado ${dinero(n.pagadoDe(p))}',
+                      if (p.entregadoEn != null)
+                        'Entregado ${fechaHora(p.entregadoEn!)}'
+                            '${p.entregadoPor == null ? '' : ' por ${n.nombreUsuario(p.entregadoPor)}'}',
+                    ].join('\n'),
                     derecha: 'Debe ${dinero(n.saldoDe(p))}',
                     colorDerecha: rojo,
                   ),
