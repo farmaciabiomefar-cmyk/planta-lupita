@@ -470,6 +470,13 @@ class Negocio {
     bajas: totalMovimientos(TipoMovimiento.baja),
   );
 
+  /// Pollos vivos que quedaban en el camal al terminar el día [fecha].
+  int stockVivoAl(String fecha) => stockVivo(
+    ingresados: totalMovimientos(TipoMovimiento.ingresoVivo, hasta: fecha),
+    faenados: totalMovimientos(TipoMovimiento.faenamiento, hasta: fecha),
+    bajas: totalMovimientos(TipoMovimiento.baja, hasta: fecha),
+  );
+
   /// Stock del día = pollos cargados al camión ese día.
   int stockDelDia(String fecha) =>
       totalMovimientos(TipoMovimiento.carga, fecha: fecha);

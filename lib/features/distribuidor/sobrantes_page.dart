@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/selector_dia.dart';
 import '../../app/graficos.dart';
 import '../../app/ayudas.dart';
 import '../../app/sellos.dart';
@@ -12,79 +13,87 @@ class SobrantesPage extends StatelessWidget {
   const SobrantesPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final n = StoreScope.of(context).negocio;
-    final f = hoy();
-    final dif = n.diferenciaDelDia(f);
-    final so = n.sobrantesDe(f);
-    final regs = n.movimientos
-        .where((m) => m.tipo == TipoMovimiento.sobrante && m.fecha == f)
-        .toList();
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Sobrantes de hoy'),
-        actions: const [BotonAyuda('Sobrantes', ayudaSobrantes)],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(12),
-        children: [
-          Wrap(
-            children: [
-              Dato(
-                dif >= 0 ? 'Sobrantes del día' : 'Faltantes del día',
-                '${dif.abs()}',
+  Widget build(BuildContext context) => ConDia(
+    builder: (context, f, selector) {
+      final n = StoreScope.of(context).negocio;
+      final esHoy = f == hoy();
+      final dif = n.diferenciaDelDia(f);
+      final so = n.sobrantesDe(f);
+      final regs = n.movimientos
+          .where((m) => m.tipo == TipoMovimiento.sobrante && m.fecha == f)
+          .toList();
+      return Scaffold(
+        appBar: AppBar(
+          title: Text(
+            esHoy ? 'Sobrantes de hoy' : 'Sobrantes · ${fechaCorta(f)}',
+          ),
+          actions: const [BotonAyuda('Sobrantes', ayudaSobrantes)],
+        ),
+        body: ListView(
+          padding: const EdgeInsets.all(12),
+          children: [
+            selector,
+            Wrap(
+              children: [
+                Dato(
+                  dif >= 0 ? 'Sobrantes del día' : 'Faltantes del día',
+                  '${dif.abs()}',
+                ),
+                Dato('En el camión para venta en ruta', '${so.disponibles}'),
+                Dato('Publicados para venta', '${so.publicados}'),
+                Dato('Sin destino', '${so.sinDestino}'),
+                Dato('En refrigeración', '${so.refrigerados}'),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (esHoy) ...[
+              if (so.disponibles <= 0)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    'No sobraron pollos en el camión: no hay nada que '
+                    'publicar ni refrigerar.',
+                    style: TextStyle(fontSize: 17),
+                  ),
+                ),
+              FilledButton.icon(
+                onPressed: so.sinDestino > 0
+                    ? () => _registrar(context, destinoVenta, so.sinDestino)
+                    : null,
+                style: botonDeColor(const Color(0xFF00796B)),
+                icon: const Icon(Icons.storefront),
+                label: const Text('Publicar para venta'),
               ),
-              Dato('En el camión para venta en ruta', '${so.disponibles}'),
-              Dato('Publicados para venta', '${so.publicados}'),
-              Dato('Sin destino', '${so.sinDestino}'),
-              Dato('En refrigeración', '${so.refrigerados}'),
+              const SizedBox(height: 10),
+              FilledButton.icon(
+                onPressed: so.disponibles > 0
+                    ? () => _registrar(context, destinoFrio, so.disponibles)
+                    : null,
+                style: botonDeColor(const Color(0xFF0277BD)),
+                icon: const Icon(Icons.ac_unit),
+                label: const Text('Pasar a refrigeración'),
+              ),
             ],
-          ),
-          const SizedBox(height: 12),
-          if (so.disponibles <= 0)
-            const Padding(
-              padding: EdgeInsets.only(bottom: 8),
-              child: Text(
-                'Hoy no sobraron pollos en el camión: no hay nada que '
-                'publicar ni refrigerar.',
-                style: TextStyle(fontSize: 17),
+            const Titulo('Registros'),
+            if (regs.isEmpty)
+              Vacio(esHoy ? 'Sin registros hoy' : 'Sin registros ese día'),
+            for (final m in regs)
+              Fila(
+                icono: m.detalle == destinoVenta
+                    ? Icons.storefront
+                    : Icons.ac_unit,
+                color: m.detalle == destinoVenta
+                    ? const Color(0xFF00796B)
+                    : const Color(0xFF0277BD),
+                titulo: '${m.cantidad} pollos',
+                detalle:
+                    '${m.detalle}\n${fechaHora(m.creado)} · ${n.nombreUsuario(m.usuarioId)}',
               ),
-            ),
-          FilledButton.icon(
-            onPressed: so.sinDestino > 0
-                ? () => _registrar(context, destinoVenta, so.sinDestino)
-                : null,
-            style: botonDeColor(const Color(0xFF00796B)),
-            icon: const Icon(Icons.storefront),
-            label: const Text('Publicar para venta'),
-          ),
-          const SizedBox(height: 10),
-          FilledButton.icon(
-            onPressed: so.disponibles > 0
-                ? () => _registrar(context, destinoFrio, so.disponibles)
-                : null,
-            style: botonDeColor(const Color(0xFF0277BD)),
-            icon: const Icon(Icons.ac_unit),
-            label: const Text('Pasar a refrigeración'),
-          ),
-          const Titulo('Registros'),
-          if (regs.isEmpty) const Vacio('Sin registros hoy'),
-          for (final m in regs)
-            Fila(
-              icono: m.detalle == destinoVenta
-                  ? Icons.storefront
-                  : Icons.ac_unit,
-              color: m.detalle == destinoVenta
-                  ? const Color(0xFF00796B)
-                  : const Color(0xFF0277BD),
-              titulo: '${m.cantidad} pollos',
-              detalle:
-                  '${m.detalle}\n${fechaHora(m.creado)} · ${n.nombreUsuario(m.usuarioId)}',
-            ),
-        ],
-      ),
-    );
-  }
+          ],
+        ),
+      );
+    },
+  );
 
   Future<void> _registrar(
     BuildContext context,

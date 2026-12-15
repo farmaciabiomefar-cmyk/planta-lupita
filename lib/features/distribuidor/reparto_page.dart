@@ -4,6 +4,7 @@ import '../../app/graficos.dart';
 import '../../app/ayudas.dart';
 import '../../app/anular.dart';
 import '../../app/formato.dart';
+import '../../app/sellos.dart';
 import '../../app/store.dart';
 import '../../app/widgets.dart';
 import '../../core/calculos.dart';
@@ -157,7 +158,9 @@ class _RepartoPageState extends State<RepartoPage> {
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               subtitle: Text(
-                '${zona.nombre} · ${dinero(precio)}/lb pollo · ${dinero(precioMen)}/lb menudencia'
+                'Pedido del ${diaConNombre(p.fecha)} · ${p.origen.nombre}'
+                '${p.creado == null ? '' : '\nAnotado ${fechaHora(p.creado!)}${p.creadoPor == null ? '' : ' por ${n.nombreUsuario(p.creadoPor)}'}'}'
+                '\n${zona.nombre} · ${dinero(precio)}/lb pollo · ${dinero(precioMen)}/lb menudencia'
                 '${p.entregado ? '\nYa entregado: los precios quedan como estaban' : ''}',
               ),
             ),

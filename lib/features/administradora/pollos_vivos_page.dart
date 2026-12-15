@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/selector_dia.dart';
 import '../../app/avisos.dart';
 import '../../app/graficos.dart';
 import '../../app/ayudas.dart';
@@ -15,99 +16,109 @@ class PollosVivosPage extends StatelessWidget {
   const PollosVivosPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final n = StoreScope.of(context).negocio;
-    final f = hoy();
-    final movs = n.movimientos
-        .where(
-          (m) =>
-              m.fecha == f &&
-              (m.tipo == TipoMovimiento.ingresoVivo ||
-                  m.tipo == TipoMovimiento.baja ||
-                  m.tipo == TipoMovimiento.faenamiento),
-        )
-        .toList()
-        .reversed
-        .toList();
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Pollos vivos y faenamiento'),
-        actions: const [BotonAyuda('Pollos vivos', ayudaPollosVivos)],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(12),
-        children: [
-          const AvisoFaenamiento(enPollosVivos: true),
-          Wrap(
-            children: [
-              Dato('Vivos en el camal', '${n.stockVivoActual}'),
-              Dato(
-                'Ingresados hoy',
-                '${n.totalMovimientos(TipoMovimiento.ingresoVivo, fecha: f)}',
+  Widget build(BuildContext context) => ConDia(
+    builder: (context, f, selector) {
+      final n = StoreScope.of(context).negocio;
+      final esHoy = f == hoy();
+      final movs = n.movimientos
+          .where(
+            (m) =>
+                m.fecha == f &&
+                (m.tipo == TipoMovimiento.ingresoVivo ||
+                    m.tipo == TipoMovimiento.baja ||
+                    m.tipo == TipoMovimiento.faenamiento),
+          )
+          .toList()
+          .reversed
+          .toList();
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('Pollos vivos y faenamiento'),
+          actions: const [BotonAyuda('Pollos vivos', ayudaPollosVivos)],
+        ),
+        body: ListView(
+          padding: const EdgeInsets.all(12),
+          children: [
+            selector,
+            const AvisoFaenamiento(enPollosVivos: true),
+            Wrap(
+              children: [
+                Dato(
+                  esHoy ? 'Vivos en el camal' : 'Vivos al cerrar el día',
+                  '${esHoy ? n.stockVivoActual : n.stockVivoAl(f)}',
+                ),
+                Dato(
+                  esHoy ? 'Ingresados hoy' : 'Ingresados',
+                  '${n.totalMovimientos(TipoMovimiento.ingresoVivo, fecha: f)}',
+                ),
+                Dato(
+                  esHoy ? 'Faenados hoy' : 'Faenados',
+                  '${n.totalMovimientos(TipoMovimiento.faenamiento, fecha: f)}',
+                ),
+                Dato(
+                  esHoy ? 'Bajas hoy' : 'Bajas',
+                  '${n.totalMovimientos(TipoMovimiento.baja, fecha: f)}',
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            // Solo se registra en el día de hoy.
+            if (esHoy) ...[
+              // Un botón grande por renglón, cada uno con su color.
+              FilledButton.icon(
+                onPressed: () => _ingreso(context),
+                style: botonDeColor(verde),
+                icon: const Icon(Icons.add_circle),
+                label: const Text('Ingreso de pollos vivos'),
               ),
-              Dato(
-                'Faenados hoy',
-                '${n.totalMovimientos(TipoMovimiento.faenamiento, fecha: f)}',
+              const SizedBox(height: 10),
+              FilledButton.icon(
+                onPressed: () => _baja(context),
+                style: botonDeColor(rojo),
+                icon: const Icon(Icons.heart_broken),
+                label: const Text('Muertos o descartados'),
               ),
-              Dato(
-                'Bajas hoy',
-                '${n.totalMovimientos(TipoMovimiento.baja, fecha: f)}',
+              const SizedBox(height: 10),
+              FilledButton.icon(
+                onPressed: () => _faenamiento(context),
+                style: botonDeColor(const Color(0xFFEF6C00)),
+                icon: const Icon(Icons.content_cut),
+                label: const Text('Faenamiento del día'),
               ),
             ],
-          ),
-          const SizedBox(height: 12),
-          // Un botón grande por renglón, cada uno con su color.
-          FilledButton.icon(
-            onPressed: () => _ingreso(context),
-            style: botonDeColor(verde),
-            icon: const Icon(Icons.add_circle),
-            label: const Text('Ingreso de pollos vivos'),
-          ),
-          const SizedBox(height: 10),
-          FilledButton.icon(
-            onPressed: () => _baja(context),
-            style: botonDeColor(rojo),
-            icon: const Icon(Icons.heart_broken),
-            label: const Text('Muertos o descartados'),
-          ),
-          const SizedBox(height: 10),
-          FilledButton.icon(
-            onPressed: () => _faenamiento(context),
-            style: botonDeColor(const Color(0xFFEF6C00)),
-            icon: const Icon(Icons.content_cut),
-            label: const Text('Faenamiento del día'),
-          ),
-          const Titulo('Registros de hoy'),
-          if (movs.isEmpty) const Vacio('Sin registros hoy'),
-          for (final m in movs)
-            Fila(
-              icono: switch (m.tipo) {
-                TipoMovimiento.ingresoVivo => Icons.add_circle,
-                TipoMovimiento.baja => Icons.heart_broken,
-                _ => Icons.content_cut,
-              },
-              color: switch (m.tipo) {
-                TipoMovimiento.ingresoVivo => verde,
-                TipoMovimiento.baja => rojo,
-                _ => const Color(0xFFEF6C00),
-              },
-              titulo: switch (m.tipo) {
-                TipoMovimiento.ingresoVivo => 'Llegaron ${m.cantidad} pollos',
-                TipoMovimiento.baja => 'Muertos o descartados: ${m.cantidad}',
-                _ => 'Faenados: ${m.cantidad}',
-              },
-              detalle: [
-                if (m.tipo == TipoMovimiento.ingresoVivo)
-                  'De ${n.proveedor(m.proveedorId)?.nombre ?? 'sin proveedor'}',
-                if (m.tipo == TipoMovimiento.baja && m.detalle.isNotEmpty)
-                  m.detalle,
-                '${fechaHora(m.creado)} · ${n.nombreUsuario(m.usuarioId)}',
-              ].join('\n'),
-            ),
-        ],
-      ),
-    );
-  }
+            Titulo(esHoy ? 'Registros de hoy' : 'Registros del día'),
+            if (movs.isEmpty)
+              Vacio(esHoy ? 'Sin registros hoy' : 'Sin registros ese día'),
+            for (final m in movs)
+              Fila(
+                icono: switch (m.tipo) {
+                  TipoMovimiento.ingresoVivo => Icons.add_circle,
+                  TipoMovimiento.baja => Icons.heart_broken,
+                  _ => Icons.content_cut,
+                },
+                color: switch (m.tipo) {
+                  TipoMovimiento.ingresoVivo => verde,
+                  TipoMovimiento.baja => rojo,
+                  _ => const Color(0xFFEF6C00),
+                },
+                titulo: switch (m.tipo) {
+                  TipoMovimiento.ingresoVivo => 'Llegaron ${m.cantidad} pollos',
+                  TipoMovimiento.baja => 'Muertos o descartados: ${m.cantidad}',
+                  _ => 'Faenados: ${m.cantidad}',
+                },
+                detalle: [
+                  if (m.tipo == TipoMovimiento.ingresoVivo)
+                    'De ${n.proveedor(m.proveedorId)?.nombre ?? 'sin proveedor'}',
+                  if (m.tipo == TipoMovimiento.baja && m.detalle.isNotEmpty)
+                    m.detalle,
+                  '${fechaHora(m.creado)} · ${n.nombreUsuario(m.usuarioId)}',
+                ].join('\n'),
+              ),
+          ],
+        ),
+      );
+    },
+  );
 
   Future<void> _ingreso(BuildContext context) async {
     final store = StoreScope.read(context);
