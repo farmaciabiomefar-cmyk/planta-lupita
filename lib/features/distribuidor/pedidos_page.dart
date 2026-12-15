@@ -93,7 +93,7 @@ class _PedidosPageState extends State<PedidosPage> {
             ),
           Wrap(
             children: [
-              Dato('Stock del día', '$stock'),
+              Dato('Faenados y cargados', '$stock'),
               Dato('Asignados', '$asignados'),
               Dato(
                 dif >= 0 ? 'Sin asignar' : 'Faltan',

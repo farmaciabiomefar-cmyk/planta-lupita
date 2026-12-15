@@ -51,7 +51,7 @@ class PollosVivosPage extends StatelessWidget {
                   '${n.totalMovimientos(TipoMovimiento.ingresoVivo, fecha: f)}',
                 ),
                 Dato(
-                  esHoy ? 'Faenados hoy' : 'Faenados',
+                  esHoy ? 'Faenados y cargados hoy' : 'Faenados y cargados',
                   '${n.faenados(fecha: f)}',
                 ),
                 Dato(

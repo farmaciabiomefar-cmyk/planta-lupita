@@ -58,7 +58,12 @@ class Sincronizador {
     final viejo = _negocio();
     final rescatar = <String, Map<String, Object?>>{};
     final campos = <String, Set<String>>{};
-    for (final e in pendientes.campos.entries) {
+    // Un equipo que nunca se conectó solo tiene los datos de ejemplo
+    // (usuario inicial): eso no se rescata.
+    final entradas = pendientes.yaSincronizo
+        ? pendientes.campos.entries
+        : const <MapEntry<String, Set<String>>>[];
+    for (final e in entradas) {
       final doc = viejo.documento(e.key);
       if (doc == null) continue;
       final coleccion = e.key.split('/').first;

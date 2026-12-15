@@ -192,7 +192,9 @@ class _CargaPageState extends State<CargaPage> {
               Fila(
                 icono: Icons.inventory,
                 color: verde,
-                titulo: esHoy ? 'Total cargado hoy' : 'Total cargado ese día',
+                titulo: esHoy
+                    ? 'Faenados y cargados hoy'
+                    : 'Faenados y cargados ese día',
                 derecha: '${n.stockDelDia(f)} pollos',
                 colorDerecha: verde,
               ),
