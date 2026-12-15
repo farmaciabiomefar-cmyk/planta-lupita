@@ -40,6 +40,17 @@ async function main() {
     return;
   }
 
+  // Hasta 3 intentos: si un celular guarda algo mientras se copia, el
+  // borrado no se aplica (nada) y se vuelve a copiar todo.
+  for (let intento = 1; intento <= 3; intento++) {
+    if (await copiarYBorrar(db, intento)) return;
+    await new Promise((r) => setTimeout(r, 5000));
+  }
+  console.log('Hubo cambios en cada intento: NO se borró nada. Vuelve a correrlo más tarde.');
+  process.exit(1);
+}
+
+async function copiarYBorrar(db, intento) {
   // 1. Copia completa (Timestamps como texto ISO).
   const copia = {};
   const versiones = {};
@@ -52,9 +63,8 @@ async function main() {
       }
       return { id: d.id, ...datos };
     });
-    // Versión exacta copiada de cada documento: solo se borra esa versión.
     versiones[col] = q.docs.map((d) => ({ ref: d.ref, cuando: d.updateTime, datos: d.data() }));
-    console.log(`Copia: ${col} = ${q.size} documentos`);
+    console.log(`Intento ${intento} · copia: ${col} = ${q.size} documentos`);
   }
   const texto = JSON.stringify(copia);
   const idCopia = new Date().toISOString().replace(/[:.]/g, '-');
@@ -81,81 +91,46 @@ async function main() {
   }
   console.log(`Copia guardada en respaldos/${idCopia} (${partes} parte(s), ${texto.length} caracteres)`);
 
-  // 2. Borrado. Solo se borra lo que está en la copia y SIN cambios desde
-  // entonces: si un celular guardó algo mientras se copiaba, eso se queda
-  // (nada que no esté respaldado se pierde).
-  const conservadosTodos = [];
-  const borradosRutas = new Set();
-  async function borrar(lista) {
-    let borrados = 0;
-    let conservados = 0;
-    for (const v of lista) {
-      try {
-        await v.ref.delete({ lastUpdateTime: v.cuando });
-        borrados++;
-        borradosRutas.add(v.ref.path);
-      } catch (e) {
-        conservados++;
-        conservadosTodos.push(v.ref.path);
-        console.log(`Se conserva ${v.ref.path}: cambió después de la copia`);
-      }
-    }
-    return `${borrados} (conservados por cambios recientes: ${conservados})`;
-  }
+  // 2. Borrado y aviso, TODO JUNTO en una sola operación: o se hace completo
+  // o no se hace nada. Cada documento se borra solo si sigue igual a su
+  // copia; si un celular cambió o agregó algo mientras tanto, no se borra
+  // nada y se vuelve a empezar (así nada sin respaldo se pierde y no quedan
+  // pedidos sin sus cobros).
+  const aBorrar = [];
+  for (const col of BORRAR_TODO) aBorrar.push(...versiones[col]);
+  aBorrar.push(...versiones.clientes.filter((v) => v.datos.eliminado === true));
+  // ¿Apareció algo nuevo después de la copia? Entonces tampoco se borra.
   for (const col of BORRAR_TODO) {
-    let lista = versiones[col];
-    if (col === 'pagos') {
-      // Un cobro solo se borra si su pedido se borró. Si el pedido sigue
-      // (cambió o se creó durante la copia), el cobro se queda con él: si no,
-      // el pedido aparecería como debido y se cobraría dos veces.
-      lista = lista.filter((v) => {
-        if (borradosRutas.has(`pedidos/${v.datos.pedidoId}`)) return true;
-        conservadosTodos.push(v.ref.path);
-        return false;
-      });
-    }
-    console.log(`Borrados: ${col} = ${await borrar(lista)}`);
-  }
-  const eliminados = versiones.clientes.filter((v) => v.datos.eliminado === true);
-  console.log(`Borrados: clientes eliminados = ${await borrar(eliminados)}`);
-
-  // Lo conservado se agrega a la copia (con su versión nueva), un documento
-  // por registro, y se avisa a los equipos para que lo sigan mostrando. Si
-  // esto falla, igual se publica el aviso de reinicio (paso 3).
-  for (const ruta of conservadosTodos) {
-    try {
-      const datos = (await db.doc(ruta).get()).data() || {};
-      await db.collection('respaldos').doc(`${idCopia}_conservado_${ruta.replace('/', '_')}`).set({
-        creado: new Date().toISOString(),
-        ruta,
-        datos: JSON.stringify(datos, (k, v) =>
-          v && typeof v.toDate === 'function' ? v.toDate().toISOString() : v),
-      });
-    } catch (e) {
-      console.log(`No se pudo copiar ${ruta} (sigue en la planta): ${e.message}`);
+    const ahora = await db.collection(col).get();
+    if (ahora.size !== versiones[col].length) {
+      console.log(`Intento ${intento}: ${col} cambió durante la copia; se repite.`);
+      return false;
     }
   }
-
-  // 3. Aviso a los equipos: se limpian solos y bajan todo de nuevo.
-  // Se reintenta: sin este aviso, un celular viejo volvería a subir lo borrado.
+  if (aBorrar.length + 1 > 500) {
+    console.log(`Son ${aBorrar.length} documentos: más de lo que se borra de una vez. No se borró nada.`);
+    process.exit(1);
+  }
+  const lote = db.batch();
+  for (const v of aBorrar) lote.delete(v.ref, { lastUpdateTime: v.cuando });
   const id = String(Date.now());
-  for (let intento = 1; ; intento++) {
-    try {
-      await db.collection('config').doc('reinicio').set({
-        id,
-        cuando: new Date().toISOString(),
-        respaldo: idCopia,
-        conservados: conservadosTodos,
-        _mod: admin.firestore.FieldValue.serverTimestamp(),
-      });
-      break;
-    } catch (e) {
-      console.log(`Aviso de reinicio, intento ${intento} falló: ${e.message}`);
-      if (intento >= 10) throw e;
-      await new Promise((r) => setTimeout(r, 3000 * intento));
-    }
+  lote.set(db.collection('config').doc('reinicio'), {
+    id,
+    cuando: new Date().toISOString(),
+    respaldo: idCopia,
+    conservados: [],
+    _mod: admin.firestore.FieldValue.serverTimestamp(),
+  });
+  try {
+    await lote.commit();
+  } catch (e) {
+    console.log(`Intento ${intento}: algo cambió al borrar (${e.message}); no se borró nada, se repite.`);
+    return false;
   }
+  for (const col of BORRAR_TODO) console.log(`Borrados: ${col} = ${versiones[col].length}`);
+  console.log(`Borrados: clientes eliminados = ${aBorrar.length - BORRAR_TODO.reduce((t, c) => t + versiones[c].length, 0)}`);
   console.log(`Reinicio marcado (${id}). Listo.`);
+  return true;
 }
 
 main().catch((e) => {
