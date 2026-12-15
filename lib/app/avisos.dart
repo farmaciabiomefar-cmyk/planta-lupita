@@ -25,7 +25,9 @@ class Aviso extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Card(
-    color: color.withValues(alpha: 0.08),
+    // Fondo claro y parejo (sin mezclarse con el color de la pantalla).
+    color: Color.lerp(Colors.white, color, 0.07),
+    surfaceTintColor: Colors.transparent,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(16),
       side: BorderSide(color: color, width: 2),
@@ -68,8 +70,16 @@ class Aviso extends StatelessWidget {
 
 /// Pedidos de días anteriores que no se entregaron ni se anularon. Es
 /// plata que se puede olvidar: se muestran con su total para cerrarlos.
-class AvisoPedidosViejos extends StatelessWidget {
+/// Muestra los 3 primeros; el resto con "Ver todos".
+class AvisoPedidosViejos extends StatefulWidget {
   const AvisoPedidosViejos({super.key});
+
+  @override
+  State<AvisoPedidosViejos> createState() => _AvisoPedidosViejosState();
+}
+
+class _AvisoPedidosViejosState extends State<AvisoPedidosViejos> {
+  var _todos = false;
 
   @override
   Widget build(BuildContext context) {
@@ -77,7 +87,12 @@ class AvisoPedidosViejos extends StatelessWidget {
     final viejos = n.pedidosSinCerrar(hoy());
     if (viejos.isEmpty) return const SizedBox.shrink();
     final total = viejos.fold(0.0, (s, p) => s + p.valor);
-    const maximo = 8;
+    final visibles = _todos ? viejos : viejos.take(3).toList();
+    String corta(String f) {
+      final p = f.split('-');
+      return p.length == 3 ? '${p[2]}/${p[1]}' : f;
+    }
+
     return Aviso(
       icono: Icons.warning_amber,
       titulo:
@@ -88,25 +103,27 @@ class AvisoPedidosViejos extends StatelessWidget {
           'marcarlos en Entregas; si no se van a entregar, hay que anularlos.',
       hijos: [
         const SizedBox(height: 8),
-        for (final p in viejos.take(maximo))
+        for (final p in visibles)
           Fila(
             icono: Icons.local_shipping,
             color: naranja,
             titulo: n.nombreCliente(p.clienteId),
             detalle:
-                '#${n.numeroDe(p)} · del ${fechaCorta(p.fecha)} · '
+                '#${n.numeroDe(p)} · ${corta(p.fecha)} · '
                 '${p.repartidorId == null ? 'sin repartidor' : n.nombreUsuario(p.repartidorId)}',
             derecha: dinero(p.valor),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => RepartoPage(pedidoId: p.id)),
             ),
           ),
-        if (viejos.length > maximo)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-              'y ${viejos.length - maximo} más (todos están en Entregas)',
-              style: const TextStyle(fontSize: 16),
+        if (viejos.length > 3)
+          Center(
+            child: TextButton.icon(
+              onPressed: () => setState(() => _todos = !_todos),
+              icon: Icon(_todos ? Icons.expand_less : Icons.expand_more),
+              label: Text(
+                _todos ? 'Mostrar menos' : 'Ver los ${viejos.length}',
+              ),
             ),
           ),
       ],

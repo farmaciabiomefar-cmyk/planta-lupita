@@ -64,7 +64,7 @@ class AppStore extends ChangeNotifier {
   bool _modoLocalElegido = false;
 
   static Future<AppStore> cargar() async {
-    final prefs = await Almacen.abrir([_clave, _clavePendientes]);
+    final prefs = await Almacen.abrir([_clave, _clavePendientes, _claveSesion]);
     final texto = prefs.leer(_clave);
     Negocio n;
     String? aviso;
@@ -82,6 +82,15 @@ class AppStore extends ChangeNotifier {
     }
     final store = AppStore._(prefs, n)..avisoCarga = aviso;
     prefs.alCambiar = store.notifyListeners;
+    // Sesión recordada: solo si la persona sigue activa y con el mismo
+    // puesto con el que entró (si le cambiaron el puesto, entra de nuevo).
+    final sesion = (prefs.leer(_claveSesion) ?? '').split('|');
+    if (sesion.length == 2) {
+      final u = n.usuario(sesion[0]);
+      if (u != null && u.activo && u.rol.name == sesion[1]) {
+        store.actual = u;
+      }
+    }
     try {
       final ps = prefs.leer(_clavePendientes);
       if (ps != null) {
@@ -194,6 +203,11 @@ class AppStore extends ChangeNotifier {
 
   static const _clavePendientes = 'planta_lupita_pendientes_v1';
 
+  /// Quién entró en este equipo ("id|rol"). Así, al volver a abrir la app
+  /// no hay que elegir el nombre ni escribir el PIN otra vez: queda
+  /// abierta hasta que la persona toca "Salir".
+  static const _claveSesion = 'planta_lupita_sesion_v1';
+
   /// Cambios hechos en este equipo y aún no confirmados por el servidor.
   Pendientes pendientes = Pendientes();
 
@@ -269,12 +283,14 @@ class AppStore extends ChangeNotifier {
     final u = negocio.login(usuarioId, pin);
     if (u == null) return false;
     actual = u;
+    _prefs.escribir(_claveSesion, '${u.id}|${u.rol.name}');
     notifyListeners();
     return true;
   }
 
   void salir() {
     actual = null;
+    _prefs.escribir(_claveSesion, '');
     notifyListeners();
   }
 }
