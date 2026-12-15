@@ -93,10 +93,15 @@ class Sincronizador {
           cuando != null &&
           t != null &&
           t.isAfter(cuando.subtract(_margenReloj));
+      // Un cliente eliminado sin señal (la baja sigue pendiente) también
+      // se rescata, para no deshacer esa baja. Los eliminados de antes ya se
+      // borraron en la planta.
+      final bajaPendiente =
+          doc['eliminado'] == true && e.value.contains('eliminado');
       final seConserva =
           conectado &&
           _seConservan.contains(coleccion) &&
-          doc['eliminado'] != true;
+          (doc['eliminado'] != true || bajaPendiente);
       if (nuevoDespues || seConserva) {
         rescatar[e.key] = doc;
         campos[e.key] = {...e.value};

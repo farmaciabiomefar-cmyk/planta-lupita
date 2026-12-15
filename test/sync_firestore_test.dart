@@ -212,6 +212,7 @@ void main() {
     final base = Negocio.inicial();
     final d = base.usuarios.first.id;
     final c = base.agregarCliente(d, nombre: 'Doña Lupe');
+    final c2 = base.agregarCliente(d, nombre: 'Cliente que se da de baja');
     final viejo = base.crearPedido(d, clienteId: c.id, pollos: 7)
       ..creado = DateTime.now().subtract(const Duration(days: 3));
     final a = _Equipo(db, base);
@@ -232,6 +233,8 @@ void main() {
         notas: cl.notas,
         activo: cl.activo,
       );
+      // Y da de baja a otro cliente.
+      n.eliminarCliente(d, n.clientes.firstWhere((x) => x.id == c2.id));
     });
 
     // Reinicio en la planta.
@@ -259,6 +262,8 @@ void main() {
     expect(enPlanta.map((x) => x.id), [nuevo.id]);
     final cl = (await db.collection('clientes').doc(c.id).get()).data()!;
     expect(cl['telefono'], '0991234567');
+    final baja = (await db.collection('clientes').doc(c2.id).get()).data()!;
+    expect(baja['eliminado'], true);
     expect(
       b.negocio.clientes.firstWhere((x) => x.id == c.id).nombre,
       'Doña Lupe',
