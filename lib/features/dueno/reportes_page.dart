@@ -149,7 +149,7 @@ class _ReportesPageState extends State<ReportesPage> {
           Wrap(
             children: [
               Dato('Vivos ingresados', '${r.ingresados}'),
-              Dato('Faenados', '${r.faenados}'),
+              Dato('Faenados y cargados', '${r.faenados}'),
               Dato(
                 'Muertos o descartados',
                 '${r.bajas} (${r.porcentajeBajas}%)',
@@ -171,7 +171,9 @@ class _ReportesPageState extends State<ReportesPage> {
                 '${hasta == hoy() ? n.stockVivoActual : n.stockVivoAl(hasta)}',
               ),
               Dato(
-                hasta == hoy() ? 'Cargados hoy' : 'Cargados ese día',
+                hasta == hoy()
+                    ? 'Faenados y cargados hoy'
+                    : 'Faenados y cargados ese día',
                 '${n.stockDelDia(hasta)}',
               ),
               Dato(

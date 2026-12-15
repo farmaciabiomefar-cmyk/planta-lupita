@@ -18,15 +18,19 @@ void main() {
     expect(n.clienteParecido('ARMENDI', excepto: a.id), isNull);
   });
 
-  test('Pedidos de días anteriores sin cerrar y faenamiento faltante', () {
+  test('Pedidos sin cerrar; los cargados al camión son los faenados', () {
     final n = Negocio.inicial();
     final d = n.usuarios.first.id;
     final c = n.agregarCliente(d, nombre: 'Lupe');
+    n.registrarMovimiento(d, TipoMovimiento.ingresoVivo, 150);
     n.registrarMovimiento(d, TipoMovimiento.carga, 100);
-    n.registrarMovimiento(d, TipoMovimiento.faenamiento, 40);
-    expect(n.cargadosSinFaenar, 60);
-    n.registrarMovimiento(d, TipoMovimiento.faenamiento, 80);
-    expect(n.cargadosSinFaenar, 0);
+    expect(n.faenados(fecha: hoy()), 100);
+    expect(n.stockDelDia(hoy()), 100);
+    expect(n.stockVivoActual, 50);
+    // Un faenamiento registrado aparte (versiones viejas) no cuenta doble.
+    n.registrarMovimiento(d, TipoMovimiento.faenamiento, 100);
+    expect(n.stockVivoActual, 50);
+    expect(n.rendimiento(desde: hoy(), hasta: hoy()).faenados, 100);
 
     final p = n.crearPedido(d, clienteId: c.id, pollos: 2, fecha: '2026-12-01');
     final anulado = n.crearPedido(
@@ -59,12 +63,7 @@ void main() {
       100,
       fecha: '2026-12-10',
     );
-    n.registrarMovimiento(
-      d,
-      TipoMovimiento.faenamiento,
-      80,
-      fecha: '2026-12-11',
-    );
+    n.registrarMovimiento(d, TipoMovimiento.carga, 80, fecha: '2026-12-11');
     expect(n.stockVivoAl('2026-12-10'), 100);
     expect(n.stockVivoAl('2026-12-11'), 20);
     expect(n.stockVivoActual, 20);

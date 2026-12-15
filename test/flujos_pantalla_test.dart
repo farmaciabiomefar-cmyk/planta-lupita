@@ -56,20 +56,42 @@ Future<void> _sinMensajes(WidgetTester t) async {
 
 Future<void> _abrir(WidgetTester t, String apartado) async {
   await _sinMensajes(t);
+  if (find.byKey(menuInicio).evaluate().isEmpty) {
+    // Ayuda a entender una falla: qué pantalla quedó abierta.
+    final textos = find
+        .byType(Text)
+        .evaluate()
+        .map((e) => (e.widget as Text).data)
+        .whereType<String>()
+        .take(30)
+        .join(' | ');
+    fail('No está el menú al abrir "$apartado". Pantalla: $textos');
+  }
   final tarjeta = find.descendant(
     of: find.byKey(menuInicio),
     matching: find.text(apartado),
   );
-  await t.scrollUntilVisible(
-    tarjeta,
-    200,
-    scrollable: find
-        .descendant(
-          of: find.byKey(menuInicio),
-          matching: find.byType(Scrollable),
-        )
-        .first,
-  );
+  // Sin arrastrar el dedo (así no se activa "bajar para actualizar"):
+  // se mueve la lista desde arriba hasta que aparezca el apartado.
+  final posicion = t
+      .state<ScrollableState>(
+        find
+            .descendant(
+              of: find.byKey(menuInicio),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      )
+      .position;
+  posicion.jumpTo(0);
+  await t.pump();
+  while (tarjeta.evaluate().isEmpty &&
+      posicion.pixels < posicion.maxScrollExtent) {
+    posicion.jumpTo(
+      (posicion.pixels + 200).clamp(0, posicion.maxScrollExtent).toDouble(),
+    );
+    await t.pump();
+  }
   await t.ensureVisible(tarjeta);
   await t.pumpAndSettle();
   await t.tap(tarjeta);

@@ -130,28 +130,3 @@ class _AvisoPedidosViejosState extends State<AvisoPedidosViejos> {
     );
   }
 }
-
-/// Se cargaron al camión más pollos de los que se registraron como
-/// faenados: el número de vivos del camal queda más alto de lo real.
-class AvisoFaenamiento extends StatelessWidget {
-  const AvisoFaenamiento({super.key, this.enPollosVivos = false});
-
-  /// En la misma pantalla de Pollos vivos se indica el botón de abajo.
-  final bool enPollosVivos;
-
-  @override
-  Widget build(BuildContext context) {
-    final n = StoreScope.of(context).negocio;
-    final falta = n.cargadosSinFaenar;
-    if (falta == 0) return const SizedBox.shrink();
-    return Aviso(
-      icono: Icons.content_cut,
-      titulo: 'Falta registrar faenamiento',
-      texto:
-          'Se cargaron al camión $falta pollos más de los que se registraron '
-          'como faenados. Por eso "Vivos en el camal" sale más alto de lo '
-          'real. Regístralos ${enPollosVivos ? 'con el botón naranja de abajo' : 'en Pollos vivos'}, '
-          '"Faenamiento del día".',
-    );
-  }
-}

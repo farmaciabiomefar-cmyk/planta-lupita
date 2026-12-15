@@ -61,7 +61,7 @@ const _ayudas = {
   'Entregas': 'Entregas pendientes: entregar y cobrar',
   'Venta en ruta': 'Vender a alguien que no hizo pedido',
   'Resumen de entregas': 'Cuánto se entregó y cobró hoy',
-  'Pollos vivos y faenamiento': 'Pollos que llegan, se mueren y se pelan',
+  'Pollos vivos y faenamiento': 'Pollos que llegan, se mueren y se faenan',
   'Carga al camión': 'Anotar cuántos pollos suben al camión',
   'Sobrantes': 'Pollos que sobraron: vender o refrigerar',
   'Cobranza': 'Quién debe y avisarles por WhatsApp',
@@ -202,80 +202,94 @@ class InicioPage extends StatelessWidget {
       appBar: AppBar(
         title: Text('Hola, ${u.nombre}', overflow: TextOverflow.ellipsis),
       ),
-      body: ListView(
-        key: menuInicio,
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
-        children: [
-          const _EstadoSync(),
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-            child: Text(
-              '¿Qué vas a hacer? Toca una opción',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-          ),
-          for (final m in modulos)
+      // Deslizar hacia abajo actualiza todo, como el F5 de la computadora.
+      body: RefreshIndicator(
+        onRefresh: () => actualizarTodo(context, preguntar: false),
+        child: ListView(
+          key: menuInicio,
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+          children: [
+            const _EstadoSync(),
+            const SizedBox(height: 8),
             Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Card(
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () =>
-                      Navigator.of(context)
-                          .push(MaterialPageRoute(builder: (_) => m.pagina())),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 16,
-                    ),
-                    child: Row(
-                      children: [
-                        CircleAvatar(
-                          radius: 30,
-                          backgroundColor: m.color,
-                          child: Icon(m.icono, size: 34, color: Colors.white),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                m.titulo,
-                                style: const TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              if (m.ayuda.isNotEmpty)
-                                Text(
-                                  m.ayuda,
-                                  style: const TextStyle(fontSize: 16),
-                                ),
-                            ],
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+              child: Text(
+                '¿Qué vas a hacer? Toca una opción',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+            ),
+            for (final m in modulos)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Card(
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => Navigator.of(context)
+                        .push(MaterialPageRoute(builder: (_) => m.pagina())),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 16,
+                      ),
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 30,
+                            backgroundColor: m.color,
+                            child: Icon(m.icono, size: 34, color: Colors.white),
                           ),
-                        ),
-                        Icon(Icons.chevron_right, color: m.color, size: 34),
-                      ],
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  m.titulo,
+                                  style: const TextStyle(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                if (m.ayuda.isNotEmpty)
+                                  Text(
+                                    m.ayuda,
+                                    style: const TextStyle(fontSize: 16),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          Icon(Icons.chevron_right, color: m.color, size: 34),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () => actualizarTodo(context),
+              icon: const Icon(Icons.sync),
+              label: const Text('Actualizar app y datos'),
             ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: () => actualizarTodo(context),
-            icon: const Icon(Icons.sync),
-            label: const Text('Actualizar app y datos'),
-          ),
-          const SizedBox(height: 10),
-          OutlinedButton.icon(
-            onPressed: store.salir,
-            icon: const Icon(Icons.logout),
-            label: const Text('Salir'),
-          ),
-        ],
+            const Padding(
+              padding: EdgeInsets.fromLTRB(8, 4, 8, 0),
+              child: Text(
+                'Envía lo tuyo, trae lo nuevo y deja todo guardado en este '
+                'celular para trabajar sin internet. También puedes deslizar '
+                'el menú hacia abajo.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 15),
+              ),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: store.salir,
+              icon: const Icon(Icons.logout),
+              label: const Text('Salir'),
+            ),
+          ],
+        ),
       ),
     );
   }

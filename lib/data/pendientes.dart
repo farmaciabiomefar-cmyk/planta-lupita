@@ -15,6 +15,19 @@ class Pendientes {
   /// Falso hasta la primera sincronización completa de este equipo.
   bool yaSincronizo = false;
 
+  /// Último reinicio de datos de la planta que este equipo ya aplicó
+  /// (ver config/reinicio). Si el servidor tiene otro, el equipo se limpia.
+  String? reinicio;
+
+  /// Cuándo fue ese reinicio. Pedidos, cobros y movimientos creados antes
+  /// son datos borrados que un celular con la app vieja podría volver a
+  /// subir: se ignoran.
+  DateTime? reinicioCuando;
+
+  /// Registros viejos que el reinicio dejó a propósito (cambiaron mientras se
+  /// hacía la copia): se siguen mostrando.
+  final Set<String> reinicioConservados = {};
+
   /// Por colección: hasta qué momento del servidor (milisegundos) ya se
   /// recibió todo. Así cada equipo baja solo lo que cambió desde entonces.
   final Map<String, int> marcas = {};
@@ -109,6 +122,11 @@ class Pendientes {
   Map<String, Object?> toJson() => {
     'yaSincronizo': yaSincronizo,
     'marcas': marcas,
+    if (reinicio != null) 'reinicio': reinicio,
+    if (reinicioCuando != null)
+      'reinicioCuando': reinicioCuando!.toUtc().toIso8601String(),
+    if (reinicioConservados.isNotEmpty)
+      'reinicioConservados': reinicioConservados.toList(),
     if (_desde != null) 'desde': _desde,
     'campos': {for (final e in campos.entries) e.key: e.value.toList()},
   };
@@ -119,6 +137,11 @@ class Pendientes {
     m.forEach((k, v) {
       if (v is num) p.marcas[k as String] = v.toInt();
     });
+    final r = j['reinicio'];
+    if (r is String) p.reinicio = r;
+    p.reinicioCuando = DateTime.tryParse('${j['reinicioCuando'] ?? ''}');
+    final cons = j['reinicioConservados'];
+    if (cons is List) p.reinicioConservados.addAll(cons.whereType<String>());
     final desde = j['desde'];
     if (desde is num) p._desde = desde.toInt();
     final c = (j['campos'] as Map?) ?? const {};

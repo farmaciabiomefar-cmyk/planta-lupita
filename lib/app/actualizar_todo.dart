@@ -7,15 +7,21 @@ import 'widgets.dart';
 
 /// Botón Actualizar: envía lo pendiente de este equipo, trae lo de los demás
 /// y, en la versión web, baja la última versión de la app.
-Future<void> actualizarTodo(BuildContext context) async {
+/// Con [preguntar] en falso (al deslizar hacia abajo, como un F5) no pide
+/// confirmación.
+Future<void> actualizarTodo(
+  BuildContext context, {
+  bool preguntar = true,
+}) async {
   final store = StoreScope.read(context);
-  if (!await confirmar(
-    context,
-    'Actualizar app y datos',
-    'Se envían los cambios de este equipo, se reciben los de los demás'
-        '${kIsWeb ? ' y se baja la última versión de la app' : ''}. '
-        'Necesita internet; tus datos no se pierden.',
-  )) {
+  if (preguntar &&
+      !await confirmar(
+        context,
+        'Actualizar app y datos',
+        'Se envían los cambios de este equipo, se reciben los de los demás'
+            '${kIsWeb ? ' y se baja la última versión de la app' : ''}. '
+            'Necesita internet; tus datos no se pierden.',
+      )) {
     return;
   }
   if (!context.mounted) return;

@@ -26,7 +26,7 @@ class PollosVivosPage extends StatelessWidget {
                 m.fecha == f &&
                 (m.tipo == TipoMovimiento.ingresoVivo ||
                     m.tipo == TipoMovimiento.baja ||
-                    m.tipo == TipoMovimiento.faenamiento),
+                    m.tipo == TipoMovimiento.carga),
           )
           .toList()
           .reversed
@@ -40,7 +40,6 @@ class PollosVivosPage extends StatelessWidget {
           padding: const EdgeInsets.all(12),
           children: [
             selector,
-            const AvisoFaenamiento(enPollosVivos: true),
             Wrap(
               children: [
                 Dato(
@@ -52,8 +51,8 @@ class PollosVivosPage extends StatelessWidget {
                   '${n.totalMovimientos(TipoMovimiento.ingresoVivo, fecha: f)}',
                 ),
                 Dato(
-                  esHoy ? 'Faenados hoy' : 'Faenados',
-                  '${n.totalMovimientos(TipoMovimiento.faenamiento, fecha: f)}',
+                  esHoy ? 'Faenados y cargados hoy' : 'Faenados y cargados',
+                  '${n.faenados(fecha: f)}',
                 ),
                 Dato(
                   esHoy ? 'Bajas hoy' : 'Bajas',
@@ -79,11 +78,13 @@ class PollosVivosPage extends StatelessWidget {
                 label: const Text('Muertos o descartados'),
               ),
               const SizedBox(height: 10),
-              FilledButton.icon(
-                onPressed: () => _faenamiento(context),
-                style: botonDeColor(const Color(0xFFEF6C00)),
-                icon: const Icon(Icons.content_cut),
-                label: const Text('Faenamiento del día'),
+              const Aviso(
+                icono: Icons.local_shipping,
+                color: Color(0xFFEF6C00),
+                titulo: 'Faenados = cargados al camión',
+                texto:
+                    'Los faenados se cuentan solos con lo que el Cargador '
+                    'sube al camión. No hay que registrarlos aparte.',
               ),
             ],
             Titulo(esHoy ? 'Registros de hoy' : 'Registros del día'),
@@ -94,7 +95,7 @@ class PollosVivosPage extends StatelessWidget {
                 icono: switch (m.tipo) {
                   TipoMovimiento.ingresoVivo => Icons.add_circle,
                   TipoMovimiento.baja => Icons.heart_broken,
-                  _ => Icons.content_cut,
+                  _ => Icons.local_shipping,
                 },
                 color: switch (m.tipo) {
                   TipoMovimiento.ingresoVivo => verde,
@@ -104,7 +105,7 @@ class PollosVivosPage extends StatelessWidget {
                 titulo: switch (m.tipo) {
                   TipoMovimiento.ingresoVivo => 'Llegaron ${m.cantidad} pollos',
                   TipoMovimiento.baja => 'Muertos o descartados: ${m.cantidad}',
-                  _ => 'Faenados: ${m.cantidad}',
+                  _ => 'Faenados y cargados al camión: ${m.cantidad}',
                 },
                 detalle: [
                   if (m.tipo == TipoMovimiento.ingresoVivo)
@@ -267,51 +268,6 @@ class PollosVivosPage extends StatelessWidget {
         q,
         detalle: motivo,
       ),
-    );
-  }
-
-  Future<void> _faenamiento(BuildContext context) async {
-    final store = StoreScope.read(context);
-    final cantidad = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        icon: const Icon(Icons.content_cut, size: 44, color: Color(0xFFEF6C00)),
-        title: const Text('Faenamiento del día'),
-        content: CampoNumero(
-          controller: cantidad,
-          etiqueta: 'Pollos faenados',
-          decimal: false,
-          autofocus: true,
-        ),
-        actions: [
-          OutlinedButton(
-            onPressed: () => Navigator.pop(c, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(c, true),
-            child: const Text('Registrar'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true || !context.mounted) return;
-    final q = leerEntero(cantidad.text);
-    if (q == null || q <= 0) {
-      aviso(context, 'Escribe una cantidad válida');
-      return;
-    }
-    if (q > store.negocio.stockVivoActual &&
-        !await confirmar(
-          context,
-          'Revisa la cantidad',
-          'Registras $q faenados pero en el camal hay ${store.negocio.stockVivoActual} vivos. ¿Registrar igual?',
-        )) {
-      return;
-    }
-    store.hacer(
-      (n) => n.registrarMovimiento(store.uid, TipoMovimiento.faenamiento, q),
     );
   }
 }

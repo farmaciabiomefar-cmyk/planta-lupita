@@ -29,10 +29,16 @@ class _CargaPageState extends State<CargaPage> {
       aviso(context, 'Suma los pollos cargados primero');
       return;
     }
+    // Lo cargado es lo faenado: sale de los vivos del camal.
+    final vivos = StoreScope.read(context).negocio.stockVivoActual;
     if (!await confirmar(
       context,
       'Guardar carga',
-      '¿Registrar $_cuenta pollos cargados al camión?',
+      _cuenta > vivos
+          ? 'Revisa: en el camal hay $vivos pollos vivos registrados y vas '
+                'a cargar $_cuenta. ¿Registrar igual?'
+          : '¿Registrar $_cuenta pollos cargados al camión?\n'
+                'Se cuentan como faenados.',
     )) {
       return;
     }
@@ -186,7 +192,9 @@ class _CargaPageState extends State<CargaPage> {
               Fila(
                 icono: Icons.inventory,
                 color: verde,
-                titulo: esHoy ? 'Total cargado hoy' : 'Total cargado ese día',
+                titulo: esHoy
+                    ? 'Faenados y cargados hoy'
+                    : 'Faenados y cargados ese día',
                 derecha: '${n.stockDelDia(f)} pollos',
                 colorDerecha: verde,
               ),

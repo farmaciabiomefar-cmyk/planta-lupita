@@ -23,6 +23,7 @@ class Sincronizador {
   Sincronizador({
     required Negocio Function() negocio,
     required this.pendientes,
+    this.alReiniciar,
     required void Function() guardar,
     required void Function() avisar,
     required void Function(String id) alQuitarSemilla,
@@ -35,6 +36,125 @@ class Sincronizador {
 
   final Negocio Function() _negocio;
   final Pendientes pendientes;
+
+  /// Se llama cuando la planta reinició sus datos (config/reinicio): el
+  /// equipo debe dejar sus datos locales vacíos para bajar todo de nuevo.
+  final void Function(String id)? alReiniciar;
+
+  /// Lo que un reinicio de la planta conserva.
+  static const _seConservan = {'usuarios', 'clientes', 'config'};
+
+  /// Margen por si el reloj de un celular está un poco atrasado: lo creado
+  /// hasta 2 horas antes del reinicio se trata como nuevo (no se pierde).
+  static const _margenReloj = Duration(hours: 2);
+
+  /// Fecha de creación de un registro (pedidos y cobros tienen "creado";
+  /// el historial, "cuando").
+  static DateTime? _creadoDe(Map<String, Object?> doc) =>
+      DateTime.tryParse('${doc['creado'] ?? doc['cuando'] ?? ''}');
+
+  /// ¿Es un registro borrado en el reinicio que alguien volvió a subir (por
+  /// ejemplo, un celular que todavía tenía la app vieja)? Se ignora.
+  bool _borradoEnReinicio(String col, String id, Map<String, Object?> doc) {
+    final cuando = pendientes.reinicioCuando;
+    if (cuando == null || _seConservan.contains(col)) return false;
+    if (pendientes.reinicioConservados.contains('$col/$id')) return false;
+    final t = _creadoDe(doc);
+    return t == null || t.isBefore(cuando.subtract(_margenReloj));
+  }
+
+  /// Deja el equipo listo para bajar todo de nuevo tras un reinicio: sin
+  /// los datos viejos (ya se borraron en la planta) ni marcas.
+  ///
+  /// Lo que este equipo tenía sin enviar NO se pierde si sigue valiendo:
+  /// - lo registrado DESPUÉS del reinicio ([cuando]), por ejemplo ventas
+  ///   hechas sin señal;
+  /// - cambios a lo que la planta conserva (clientes, usuarios, ajustes),
+  ///   como un teléfono de cliente corregido sin señal.
+  /// Se rescata en los datos nuevos con sus mismos campos pendientes y se
+  /// envía en cuanto haya señal.
+  void _reiniciar(String id, DateTime? cuando, [List<Object?>? conservados]) {
+    final viejo = _negocio();
+    final rescatar = <String, Map<String, Object?>>{};
+    final campos = <String, Set<String>>{};
+    // Un equipo que nunca terminó de conectarse tiene datos de ejemplo
+    // (usuario inicial, precios por defecto): eso no se rescata. Lo que
+    // registró de verdad después del reinicio, sí.
+    final conectado = pendientes.yaSincronizo;
+    final semilla = 'usuarios/${viejo.semillaId}';
+    for (final e in pendientes.campos.entries) {
+      if (!conectado && (e.key == semilla || e.key.startsWith('config/'))) {
+        continue;
+      }
+      final doc = viejo.documento(e.key);
+      if (doc == null) continue;
+      final coleccion = e.key.split('/').first;
+      final t = _creadoDe(doc);
+      final nuevoDespues =
+          cuando != null &&
+          t != null &&
+          t.isAfter(cuando.subtract(_margenReloj));
+      // Un cliente eliminado sin señal (la baja sigue pendiente) también
+      // se rescata, para no deshacer esa baja. Los eliminados de antes ya se
+      // borraron en la planta.
+      final bajaPendiente =
+          doc['eliminado'] == true && e.value.contains('eliminado');
+      final seConserva =
+          conectado &&
+          _seConservan.contains(coleccion) &&
+          (doc['eliminado'] != true || bajaPendiente);
+      // Lo que el reinicio dejó a propósito también recibe sus cambios.
+      final conservadoAdrede = (conservados ?? const []).contains(e.key);
+      if (nuevoDespues || seConserva || conservadoAdrede) {
+        rescatar[e.key] = doc;
+        campos[e.key] = {...e.value};
+      }
+    }
+    pendientes
+      ..campos.clear()
+      ..marcas.clear()
+      ..yaSincronizo = true
+      ..reinicio = id
+      ..reinicioCuando = cuando;
+    pendientes.reinicioConservados
+      ..clear()
+      ..addAll(conservados?.whereType<String>() ?? const <String>[]);
+    alReiniciar?.call(id);
+    final nuevo = _negocio();
+    // Primero lo que otros usan (clientes antes que pedidos y cobros).
+    const orden = Negocio.colecciones;
+    final claves = rescatar.keys.toList()
+      ..sort(
+        (a, b) => orden
+            .indexOf(a.split('/').first)
+            .compareTo(orden.indexOf(b.split('/').first)),
+      );
+    for (final clave in claves) {
+      final p = clave.split('/');
+      final doc = rescatar[clave]!;
+      // Un cobro de un pedido que ya no existe (se borró en el reinicio)
+      // quedaría suelto: no se rescata.
+      final pedidoId = doc['pedidoId'];
+      final cons = conservados ?? const [];
+      if (p[0] == 'pagos' &&
+          pedidoId is String &&
+          nuevo.pedido(pedidoId) == null &&
+          !cons.contains('pedidos/$pedidoId') &&
+          !cons.contains(clave)) {
+        continue;
+      }
+      try {
+        nuevo.aplicarRemoto(p[0], p[1], doc);
+        pendientes
+          ..marcarCompleto(clave)
+          ..campos[clave] = campos[clave]!;
+      } catch (_) {
+        // Un registro que no se puede leer no detiene el rescate.
+      }
+    }
+    _guardar();
+  }
+
   final void Function() _guardar;
   final void Function() _avisar;
   final void Function(String id) _alQuitarSemilla;
@@ -134,6 +254,25 @@ class Sincronizador {
 
   Future<void> empezar() async {
     final db = _db = _dbInyectada ?? FirebaseFirestore.instance;
+    try {
+      // ¿La planta reinició sus datos? Se revisa ANTES de todo: si no, este
+      // equipo volvería a subir los datos viejos que tiene guardados.
+      final r = await db
+          .collection('config')
+          .doc('reinicio')
+          .get(const GetOptions(source: Source.server));
+      final rid = r.data()?['id'];
+      if (rid is String && rid != pendientes.reinicio) {
+        _reiniciar(
+          rid,
+          DateTime.tryParse('${r.data()?['cuando'] ?? ''}'),
+          r.data()?['conservados'] as List<Object?>?,
+        );
+      }
+    } catch (e) {
+      _fallo(e);
+      return;
+    }
     final n = _negocio();
     try {
       // La primera vez en este equipo se baja todo una sola vez; después,
@@ -151,7 +290,9 @@ class Sincronizador {
         final q = await (completa ? db.collection(col) : _consulta(db, col))
             .get(const GetOptions(source: Source.server));
         for (final d in q.docs) {
-          servidor['$col/${d.id}'] = _sinMarca(col, d.data(), nuevas);
+          final datos = _sinMarca(col, d.data(), nuevas);
+          if (_borradoEnReinicio(col, d.id, datos)) continue;
+          servidor['$col/${d.id}'] = datos;
         }
       }
 
@@ -266,6 +407,8 @@ class Sincronizador {
             .get(const GetOptions(source: Source.server))
             .timeout(const Duration(seconds: 20));
         _recibir(col, q);
+        // Llegó un reinicio de la planta: ya se está bajando todo de nuevo.
+        if (!listo) return true;
       }
       _escuchar(db); // con la marca recién actualizada
       error = null;
@@ -307,7 +450,29 @@ class Sincronizador {
       if (d.metadata.hasPendingWrites) continue; // es un cambio propio
       final crudo = d.data();
       if (crudo == null) continue;
+      if (col == 'config' && d.id == 'reinicio') {
+        // Reinicio de la planta mientras la app está abierta: se limpia el
+        // equipo y se vuelve a empezar (bajando todo de nuevo).
+        final id = crudo['id'];
+        if (id is String && id != pendientes.reinicio) {
+          for (final e in _escuchas) {
+            e.cancel();
+          }
+          _escuchas.clear();
+          // Si la bajada que sigue falla, que se reintente sola.
+          listo = false;
+          _reiniciar(
+            id,
+            DateTime.tryParse('${crudo['cuando'] ?? ''}'),
+            crudo['conservados'] as List<Object?>?,
+          );
+          unawaited(empezar());
+          return;
+        }
+        continue;
+      }
       final datos = _sinMarca(col, crudo, nuevas);
+      if (_borradoEnReinicio(col, d.id, datos)) continue;
       final clave = '$col/${d.id}';
       final local = n.documento(clave);
       final unido = pendientes.fusionar(clave, datos, local);

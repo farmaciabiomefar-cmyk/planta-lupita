@@ -30,7 +30,6 @@ class PanelPage extends StatelessWidget {
           children: [
             selector,
             const AvisoPedidosViejos(),
-            const AvisoFaenamiento(),
             const Titulo('Pollos'),
             Wrap(
               children: [
@@ -39,7 +38,7 @@ class PanelPage extends StatelessWidget {
                   '${esHoy ? n.stockVivoActual : n.stockVivoAl(f)}',
                 ),
                 Dato(
-                  esHoy ? 'Cargados hoy' : 'Cargados',
+                  esHoy ? 'Faenados y cargados hoy' : 'Faenados y cargados',
                   '${n.stockDelDia(f)}',
                 ),
                 Dato(
