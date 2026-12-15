@@ -42,6 +42,7 @@ async function main() {
 
   // 1. Copia completa (Timestamps como texto ISO).
   const copia = {};
+  const versiones = {};
   for (const col of TODAS) {
     const q = await db.collection(col).get();
     copia[col] = q.docs.map((d) => {
@@ -51,6 +52,8 @@ async function main() {
       }
       return { id: d.id, ...datos };
     });
+    // Versión exacta copiada de cada documento: solo se borra esa versión.
+    versiones[col] = q.docs.map((d) => ({ ref: d.ref, cuando: d.updateTime, datos: d.data() }));
     console.log(`Copia: ${col} = ${q.size} documentos`);
   }
   const texto = JSON.stringify(copia);
@@ -78,23 +81,28 @@ async function main() {
   }
   console.log(`Copia guardada en respaldos/${idCopia} (${partes} parte(s), ${texto.length} caracteres)`);
 
-  // 2. Borrado.
-  async function borrar(refs) {
-    for (let i = 0; i < refs.length; i += 400) {
-      const lote = db.batch();
-      refs.slice(i, i + 400).forEach((r) => lote.delete(r));
-      await lote.commit();
+  // 2. Borrado. Solo se borra lo que está en la copia y SIN cambios desde
+  // entonces: si un celular guardó algo mientras se copiaba, eso se queda
+  // (nada que no esté respaldado se pierde).
+  async function borrar(lista) {
+    let borrados = 0;
+    let conservados = 0;
+    for (const v of lista) {
+      try {
+        await v.ref.delete({ lastUpdateTime: v.cuando });
+        borrados++;
+      } catch (e) {
+        conservados++;
+        console.log(`Se conserva ${v.ref.path}: cambió después de la copia`);
+      }
     }
-    return refs.length;
+    return `${borrados} (conservados por cambios recientes: ${conservados})`;
   }
   for (const col of BORRAR_TODO) {
-    const q = await db.collection(col).get();
-    console.log(`Borrados: ${col} = ${await borrar(q.docs.map((d) => d.ref))}`);
+    console.log(`Borrados: ${col} = ${await borrar(versiones[col])}`);
   }
-  const eliminados = (await db.collection('clientes').get()).docs.filter(
-    (d) => d.data().eliminado === true,
-  );
-  console.log(`Borrados: clientes eliminados = ${await borrar(eliminados.map((d) => d.ref))}`);
+  const eliminados = versiones.clientes.filter((v) => v.datos.eliminado === true);
+  console.log(`Borrados: clientes eliminados = ${await borrar(eliminados)}`);
 
   // 3. Aviso a los equipos: se limpian solos y bajan todo de nuevo.
   const id = String(Date.now());

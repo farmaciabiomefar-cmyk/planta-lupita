@@ -76,12 +76,15 @@ class Sincronizador {
     final viejo = _negocio();
     final rescatar = <String, Map<String, Object?>>{};
     final campos = <String, Set<String>>{};
-    // Un equipo que nunca se conectó solo tiene los datos de ejemplo
-    // (usuario inicial): eso no se rescata.
-    final entradas = pendientes.yaSincronizo
-        ? pendientes.campos.entries
-        : const <MapEntry<String, Set<String>>>[];
-    for (final e in entradas) {
+    // Un equipo que nunca terminó de conectarse tiene datos de ejemplo
+    // (usuario inicial, precios por defecto): eso no se rescata. Lo que
+    // registró de verdad después del reinicio, sí.
+    final conectado = pendientes.yaSincronizo;
+    final semilla = 'usuarios/${viejo.semillaId}';
+    for (final e in pendientes.campos.entries) {
+      if (!conectado && (e.key == semilla || e.key.startsWith('config/'))) {
+        continue;
+      }
       final doc = viejo.documento(e.key);
       if (doc == null) continue;
       final coleccion = e.key.split('/').first;
@@ -91,7 +94,9 @@ class Sincronizador {
           t != null &&
           t.isAfter(cuando.subtract(_margenReloj));
       final seConserva =
-          _seConservan.contains(coleccion) && doc['eliminado'] != true;
+          conectado &&
+          _seConservan.contains(coleccion) &&
+          doc['eliminado'] != true;
       if (nuevoDespues || seConserva) {
         rescatar[e.key] = doc;
         campos[e.key] = {...e.value};
@@ -384,6 +389,8 @@ class Sincronizador {
             .get(const GetOptions(source: Source.server))
             .timeout(const Duration(seconds: 20));
         _recibir(col, q);
+        // Llegó un reinicio de la planta: ya se está bajando todo de nuevo.
+        if (!listo) return true;
       }
       _escuchar(db); // con la marca recién actualizada
       error = null;
@@ -434,6 +441,8 @@ class Sincronizador {
             e.cancel();
           }
           _escuchas.clear();
+          // Si la bajada que sigue falla, que se reintente sola.
+          listo = false;
           _reiniciar(id, DateTime.tryParse('${crudo['cuando'] ?? ''}'));
           unawaited(empezar());
           return;
