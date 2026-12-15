@@ -71,16 +71,27 @@ Future<void> _abrir(WidgetTester t, String apartado) async {
     of: find.byKey(menuInicio),
     matching: find.text(apartado),
   );
-  await t.scrollUntilVisible(
-    tarjeta,
-    200,
-    scrollable: find
-        .descendant(
-          of: find.byKey(menuInicio),
-          matching: find.byType(Scrollable),
-        )
-        .first,
-  );
+  // Sin arrastrar el dedo (así no se activa "bajar para actualizar"):
+  // se mueve la lista desde arriba hasta que aparezca el apartado.
+  final posicion = t
+      .state<ScrollableState>(
+        find
+            .descendant(
+              of: find.byKey(menuInicio),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      )
+      .position;
+  posicion.jumpTo(0);
+  await t.pump();
+  while (tarjeta.evaluate().isEmpty &&
+      posicion.pixels < posicion.maxScrollExtent) {
+    posicion.jumpTo(
+      (posicion.pixels + 200).clamp(0, posicion.maxScrollExtent).toDouble(),
+    );
+    await t.pump();
+  }
   await t.ensureVisible(tarjeta);
   await t.pumpAndSettle();
   await t.tap(tarjeta);

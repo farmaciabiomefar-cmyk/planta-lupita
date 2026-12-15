@@ -157,6 +157,19 @@ void main() {
     // Equipo B tiene una copia vieja con el pedido y nunca bajó marcas
     // (el caso peligroso: subiría "lo que solo existe en este equipo").
     final b = _Equipo(db, base)..pendientes.yaSincronizo = true;
+    // Sin señal, corrige el teléfono de un cliente (los clientes se conservan).
+    b.hacer((n) {
+      final cl = n.clientes.firstWhere((x) => x.id == c.id);
+      n.editarCliente(
+        d,
+        cl,
+        nombre: cl.nombre,
+        telefono: '0991234567',
+        zona: cl.zona,
+        notas: cl.notas,
+        activo: cl.activo,
+      );
+    });
 
     // En la planta se borran los pedidos y se marca el reinicio.
     for (final doc in (await db.collection('pedidos').get()).docs) {
@@ -192,5 +205,62 @@ void main() {
     await _esperar();
     expect((await db.collection('pedidos').get()).docs, hasLength(1));
     expect(a.negocio.pedidos.single.pollos, 3);
+  });
+
+  test('Lo registrado sin señal después del reinicio no se pierde', () async {
+    final db = FakeFirebaseFirestore();
+    final base = Negocio.inicial();
+    final d = base.usuarios.first.id;
+    final c = base.agregarCliente(d, nombre: 'Doña Lupe');
+    final viejo = base.crearPedido(d, clienteId: c.id, pollos: 7);
+    final a = _Equipo(db, base);
+    await a.sync.empezar();
+    await _esperar();
+
+    // Celular B: tenía los datos viejos y se quedó sin señal.
+    final b = _Equipo(db, base)..pendientes.yaSincronizo = true;
+    // Sin señal, corrige el teléfono de un cliente (los clientes se conservan).
+    b.hacer((n) {
+      final cl = n.clientes.firstWhere((x) => x.id == c.id);
+      n.editarCliente(
+        d,
+        cl,
+        nombre: cl.nombre,
+        telefono: '0991234567',
+        zona: cl.zona,
+        notas: cl.notas,
+        activo: cl.activo,
+      );
+    });
+
+    // Reinicio en la planta.
+    for (final doc in (await db.collection('pedidos').get()).docs) {
+      await doc.reference.delete();
+    }
+    final cuando = DateTime.now();
+    await db.collection('config').doc('reinicio').set({
+      'id': 'r2',
+      'cuando': cuando.toUtc().toIso8601String(),
+      Sincronizador.campoMarca: FieldValue.serverTimestamp(),
+    });
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    // Sin señal, B registra una venta real (después del reinicio).
+    late Pedido nuevo;
+    b.hacer((n) => nuevo = n.crearPedido(d, clienteId: c.id, pollos: 4));
+
+    // Vuelve la señal: B se limpia de lo viejo pero conserva la venta nueva.
+    await b.sync.empezar();
+    await _esperar();
+    expect(b.negocio.pedido(viejo.id), isNull);
+    expect(b.negocio.pedido(nuevo.id)?.pollos, 4);
+    final enPlanta = (await db.collection('pedidos').get()).docs;
+    expect(enPlanta.map((x) => x.id), [nuevo.id]);
+    final cl = (await db.collection('clientes').doc(c.id).get()).data()!;
+    expect(cl['telefono'], '0991234567');
+    expect(
+      b.negocio.clientes.firstWhere((x) => x.id == c.id).nombre,
+      'Doña Lupe',
+    );
   });
 }

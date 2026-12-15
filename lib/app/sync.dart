@@ -41,15 +41,73 @@ class Sincronizador {
   /// equipo debe dejar sus datos locales vacíos para bajar todo de nuevo.
   final void Function(String id)? alReiniciar;
 
+  /// Lo que un reinicio de la planta conserva.
+  static const _seConservan = {'usuarios', 'clientes', 'config'};
+
   /// Deja el equipo listo para bajar todo de nuevo tras un reinicio: sin
-  /// pendientes (eran datos que ya se borraron en la planta) ni marcas.
-  void _reiniciar(String id) {
+  /// los datos viejos (ya se borraron en la planta) ni marcas.
+  ///
+  /// Lo que este equipo tenía sin enviar NO se pierde si sigue valiendo:
+  /// - lo registrado DESPUÉS del reinicio ([cuando]), por ejemplo ventas
+  ///   hechas sin señal;
+  /// - cambios a lo que la planta conserva (clientes, usuarios, ajustes),
+  ///   como un teléfono de cliente corregido sin señal.
+  /// Se rescata en los datos nuevos con sus mismos campos pendientes y se
+  /// envía en cuanto haya señal.
+  void _reiniciar(String id, DateTime? cuando) {
+    final viejo = _negocio();
+    final rescatar = <String, Map<String, Object?>>{};
+    final campos = <String, Set<String>>{};
+    for (final e in pendientes.campos.entries) {
+      final doc = viejo.documento(e.key);
+      if (doc == null) continue;
+      final coleccion = e.key.split('/').first;
+      final t = DateTime.tryParse(
+        (doc['creado'] ?? doc['cuando']) as String? ?? '',
+      );
+      final nuevoDespues = cuando != null && t != null && t.isAfter(cuando);
+      final seConserva =
+          _seConservan.contains(coleccion) && doc['eliminado'] != true;
+      if (nuevoDespues || seConserva) {
+        rescatar[e.key] = doc;
+        campos[e.key] = {...e.value};
+      }
+    }
     pendientes
       ..campos.clear()
       ..marcas.clear()
       ..yaSincronizo = true
       ..reinicio = id;
     alReiniciar?.call(id);
+    final nuevo = _negocio();
+    // Primero lo que otros usan (clientes antes que pedidos y cobros).
+    const orden = Negocio.colecciones;
+    final claves = rescatar.keys.toList()
+      ..sort(
+        (a, b) => orden
+            .indexOf(a.split('/').first)
+            .compareTo(orden.indexOf(b.split('/').first)),
+      );
+    for (final clave in claves) {
+      final p = clave.split('/');
+      final doc = rescatar[clave]!;
+      // Un cobro de un pedido que ya no existe (se borró en el reinicio)
+      // quedaría suelto: no se rescata.
+      final pedidoId = doc['pedidoId'];
+      if (p[0] == 'pagos' &&
+          pedidoId is String &&
+          nuevo.pedido(pedidoId) == null) {
+        continue;
+      }
+      try {
+        nuevo.aplicarRemoto(p[0], p[1], doc);
+        pendientes
+          ..marcarCompleto(clave)
+          ..campos[clave] = campos[clave]!;
+      } catch (_) {
+        // Un registro que no se puede leer no detiene el rescate.
+      }
+    }
     _guardar();
   }
 
@@ -160,7 +218,9 @@ class Sincronizador {
           .doc('reinicio')
           .get(const GetOptions(source: Source.server));
       final rid = r.data()?['id'];
-      if (rid is String && rid != pendientes.reinicio) _reiniciar(rid);
+      if (rid is String && rid != pendientes.reinicio) {
+        _reiniciar(rid, DateTime.tryParse('${r.data()?['cuando'] ?? ''}'));
+      }
     } catch (e) {
       _fallo(e);
       return;
@@ -347,7 +407,7 @@ class Sincronizador {
             e.cancel();
           }
           _escuchas.clear();
-          _reiniciar(id);
+          _reiniciar(id, DateTime.tryParse('${crudo['cuando'] ?? ''}'));
           unawaited(empezar());
           return;
         }
