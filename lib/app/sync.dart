@@ -135,9 +135,12 @@ class Sincronizador {
       // Un cobro de un pedido que ya no existe (se borró en el reinicio)
       // quedaría suelto: no se rescata.
       final pedidoId = doc['pedidoId'];
+      final cons = conservados ?? const [];
       if (p[0] == 'pagos' &&
           pedidoId is String &&
-          nuevo.pedido(pedidoId) == null) {
+          nuevo.pedido(pedidoId) == null &&
+          !cons.contains('pedidos/$pedidoId') &&
+          !cons.contains(clave)) {
         continue;
       }
       try {
