@@ -15,13 +15,30 @@ const BORRAR_TODO = ['pedidos', 'pagos', 'movimientos', 'historial', 'proveedore
 const TODAS = ['usuarios', 'clientes', 'proveedores', 'movimientos', 'pedidos', 'pagos', 'historial', 'config'];
 
 async function main() {
-  if (process.env.CONFIRMAR !== 'BORRAR') {
-    console.log('No se hizo nada: hay que escribir BORRAR para confirmar.');
+  const modo = process.env.CONFIRMAR;
+  if (modo !== 'BORRAR' && modo !== 'PROBAR') {
+    console.log('No se hizo nada: escribe BORRAR para confirmar (o PROBAR para solo contar).');
     process.exit(1);
   }
   const cuenta = JSON.parse(process.env.SA);
   admin.initializeApp({ credential: admin.credential.cert(cuenta) });
   const db = admin.firestore();
+
+  if (modo === 'PROBAR') {
+    // Solo cuenta y prueba que se puede escribir una copia. No borra nada.
+    for (const col of TODAS) {
+      const q = await db.collection(col).get();
+      const extra = col === 'clientes'
+        ? ` (eliminados: ${q.docs.filter((d) => d.data().eliminado === true).length})`
+        : '';
+      console.log(`${col}: ${q.size}${extra}`);
+    }
+    const r = await db.collection('config').doc('reinicio').get();
+    console.log(`config/reinicio: ${r.exists ? JSON.stringify(r.data().id) : 'no existe'}`);
+    await db.collection('respaldos').doc('prueba').set({ creado: new Date().toISOString() });
+    console.log('Escritura de prueba en respaldos: OK. No se borró nada.');
+    return;
+  }
 
   // 1. Copia completa (Timestamps como texto ISO).
   const copia = {};

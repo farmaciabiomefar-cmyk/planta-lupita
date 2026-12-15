@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       confirmar:
-        description: "Escribe BORRAR para dejar la planta en cero (se guarda copia antes)"
+        description: "Escribe BORRAR para dejar la planta en cero (se guarda copia antes), o PROBAR para solo contar"
         required: true
 
 jobs:
