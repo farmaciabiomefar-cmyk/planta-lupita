@@ -78,7 +78,7 @@ class _AvisoSinEnviarState extends State<AvisoSinEnviar> {
         ],
       );
     }
-    final tiempo = cuanto ?? Duration.zero;
+    final tiempo = cuanto;
     final rojo = tiempo >= AvisoSinEnviar.urgente;
     final texto =
         '${store.porEnviar} '
