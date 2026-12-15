@@ -262,5 +262,12 @@ void main() {
       b.negocio.clientes.firstWhere((x) => x.id == c.id).nombre,
       'Doña Lupe',
     );
+
+    // Un celular nuevo (nunca conectado) no sube su usuario de ejemplo.
+    final antes = (await db.collection('usuarios').get()).size;
+    final nuevoCel = _Equipo(db, Negocio.inicial());
+    await nuevoCel.sync.empezar();
+    await _esperar();
+    expect((await db.collection('usuarios').get()).size, antes);
   });
 }
