@@ -56,6 +56,17 @@ Future<void> _sinMensajes(WidgetTester t) async {
 
 Future<void> _abrir(WidgetTester t, String apartado) async {
   await _sinMensajes(t);
+  if (find.byKey(menuInicio).evaluate().isEmpty) {
+    // Ayuda a entender una falla: qué pantalla quedó abierta.
+    final textos = find
+        .byType(Text)
+        .evaluate()
+        .map((e) => (e.widget as Text).data)
+        .whereType<String>()
+        .take(30)
+        .join(' | ');
+    fail('No está el menú al abrir "$apartado". Pantalla: $textos');
+  }
   final tarjeta = find.descendant(
     of: find.byKey(menuInicio),
     matching: find.text(apartado),
