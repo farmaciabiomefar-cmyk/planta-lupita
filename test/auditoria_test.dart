@@ -49,4 +49,24 @@ void main() {
     n.marcarEntregado(d, p);
     expect(n.pedidosSinCerrar('2026-12-14'), isEmpty);
   });
+
+  test('Vivos al cerrar un día pasado no cuentan lo de después', () {
+    final n = Negocio.inicial();
+    final d = n.usuarios.first.id;
+    n.registrarMovimiento(
+      d,
+      TipoMovimiento.ingresoVivo,
+      100,
+      fecha: '2026-12-10',
+    );
+    n.registrarMovimiento(
+      d,
+      TipoMovimiento.faenamiento,
+      80,
+      fecha: '2026-12-11',
+    );
+    expect(n.stockVivoAl('2026-12-10'), 100);
+    expect(n.stockVivoAl('2026-12-11'), 20);
+    expect(n.stockVivoActual, 20);
+  });
 }

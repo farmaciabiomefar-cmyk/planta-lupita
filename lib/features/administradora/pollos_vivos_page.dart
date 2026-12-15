@@ -43,7 +43,10 @@ class PollosVivosPage extends StatelessWidget {
             const AvisoFaenamiento(enPollosVivos: true),
             Wrap(
               children: [
-                Dato('Vivos en el camal', '${n.stockVivoActual}'),
+                Dato(
+                  esHoy ? 'Vivos en el camal' : 'Vivos al cerrar el día',
+                  '${esHoy ? n.stockVivoActual : n.stockVivoAl(f)}',
+                ),
                 Dato(
                   esHoy ? 'Ingresados hoy' : 'Ingresados',
                   '${n.totalMovimientos(TipoMovimiento.ingresoVivo, fecha: f)}',

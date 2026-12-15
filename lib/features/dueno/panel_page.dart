@@ -34,7 +34,10 @@ class PanelPage extends StatelessWidget {
             const Titulo('Pollos'),
             Wrap(
               children: [
-                Dato('Vivos en el camal', '${n.stockVivoActual}'),
+                Dato(
+                  esHoy ? 'Vivos en el camal' : 'Vivos al cerrar el día',
+                  '${esHoy ? n.stockVivoActual : n.stockVivoAl(f)}',
+                ),
                 Dato(
                   esHoy ? 'Cargados hoy' : 'Cargados',
                   '${n.stockDelDia(f)}',
