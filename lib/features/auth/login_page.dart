@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/actualizar_todo.dart';
 import '../../app/graficos.dart';
 import '../../app/store.dart';
 import '../../app/widgets.dart';
@@ -190,6 +191,16 @@ class _LoginPageState extends State<LoginPage> {
                         padding: const EdgeInsets.all(12),
                         child: Text(store.avisoCarga!),
                       ),
+                    ),
+                  ],
+                  // Antes de entrar se puede traer lo último (cambios, la
+                  // versión nueva de la app o un reinicio de la planta).
+                  if (_usuarioId == null) ...[
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: () => actualizarTodo(context),
+                      icon: const Icon(Icons.sync),
+                      label: const Text('Actualizar app y datos'),
                     ),
                   ],
                   if (primerUso) ...[

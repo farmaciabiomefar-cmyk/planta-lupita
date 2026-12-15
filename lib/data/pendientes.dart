@@ -15,6 +15,10 @@ class Pendientes {
   /// Falso hasta la primera sincronización completa de este equipo.
   bool yaSincronizo = false;
 
+  /// Último reinicio de datos de la planta que este equipo ya aplicó
+  /// (ver config/reinicio). Si el servidor tiene otro, el equipo se limpia.
+  String? reinicio;
+
   /// Por colección: hasta qué momento del servidor (milisegundos) ya se
   /// recibió todo. Así cada equipo baja solo lo que cambió desde entonces.
   final Map<String, int> marcas = {};
@@ -109,6 +113,7 @@ class Pendientes {
   Map<String, Object?> toJson() => {
     'yaSincronizo': yaSincronizo,
     'marcas': marcas,
+    if (reinicio != null) 'reinicio': reinicio,
     if (_desde != null) 'desde': _desde,
     'campos': {for (final e in campos.entries) e.key: e.value.toList()},
   };
@@ -119,6 +124,8 @@ class Pendientes {
     m.forEach((k, v) {
       if (v is num) p.marcas[k as String] = v.toInt();
     });
+    final r = j['reinicio'];
+    if (r is String) p.reinicio = r;
     final desde = j['desde'];
     if (desde is num) p._desde = desde.toInt();
     final c = (j['campos'] as Map?) ?? const {};

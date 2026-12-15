@@ -1,0 +1,96 @@
+// Deja la planta en cero para empezar a trabajar de verdad.
+//
+// Conserva: usuarios (con su PIN y puesto), clientes (menos los eliminados),
+// precios y ajustes. Borra: pedidos, cobros, movimientos (pollos vivos,
+// faenamiento, cargas, sobrantes), historial y proveedores.
+//
+// ANTES de borrar guarda una copia completa de todo en la colección
+// "respaldos" de la misma base de datos (privada de la planta). Después
+// marca config/reinicio para que cada equipo se limpie solo y no vuelva a
+// subir lo borrado. Solo corre con CONFIRMAR=BORRAR.
+
+const admin = require('firebase-admin');
+
+const BORRAR_TODO = ['pedidos', 'pagos', 'movimientos', 'historial', 'proveedores'];
+const TODAS = ['usuarios', 'clientes', 'proveedores', 'movimientos', 'pedidos', 'pagos', 'historial', 'config'];
+
+async function main() {
+  if (process.env.CONFIRMAR !== 'BORRAR') {
+    console.log('No se hizo nada: hay que escribir BORRAR para confirmar.');
+    process.exit(1);
+  }
+  const cuenta = JSON.parse(process.env.SA);
+  admin.initializeApp({ credential: admin.credential.cert(cuenta) });
+  const db = admin.firestore();
+
+  // 1. Copia completa (Timestamps como texto ISO).
+  const copia = {};
+  for (const col of TODAS) {
+    const q = await db.collection(col).get();
+    copia[col] = q.docs.map((d) => {
+      const datos = {};
+      for (const [k, v] of Object.entries(d.data())) {
+        datos[k] = v && typeof v.toDate === 'function' ? v.toDate().toISOString() : v;
+      }
+      return { id: d.id, ...datos };
+    });
+    console.log(`Copia: ${col} = ${q.size} documentos`);
+  }
+  const texto = JSON.stringify(copia);
+  const idCopia = new Date().toISOString().replace(/[:.]/g, '-');
+  // Firestore admite hasta ~1 MB por documento: se parte en pedazos.
+  const pedazo = 900000;
+  const partes = Math.ceil(texto.length / pedazo);
+  for (let i = 0; i < partes; i++) {
+    await db.collection('respaldos').doc(`${idCopia}_${i + 1}de${partes}`).set({
+      creado: new Date().toISOString(),
+      parte: i + 1,
+      partes,
+      datos: texto.slice(i * pedazo, (i + 1) * pedazo),
+    });
+  }
+  // Se comprueba que la copia quedó completa antes de borrar nada.
+  let leido = '';
+  for (let i = 0; i < partes; i++) {
+    const d = await db.collection('respaldos').doc(`${idCopia}_${i + 1}de${partes}`).get();
+    leido += d.data().datos;
+  }
+  if (leido !== texto) {
+    console.log('La copia no quedó igual: no se borra nada.');
+    process.exit(1);
+  }
+  console.log(`Copia guardada en respaldos/${idCopia} (${partes} parte(s), ${texto.length} caracteres)`);
+
+  // 2. Borrado.
+  async function borrar(refs) {
+    for (let i = 0; i < refs.length; i += 400) {
+      const lote = db.batch();
+      refs.slice(i, i + 400).forEach((r) => lote.delete(r));
+      await lote.commit();
+    }
+    return refs.length;
+  }
+  for (const col of BORRAR_TODO) {
+    const q = await db.collection(col).get();
+    console.log(`Borrados: ${col} = ${await borrar(q.docs.map((d) => d.ref))}`);
+  }
+  const eliminados = (await db.collection('clientes').get()).docs.filter(
+    (d) => d.data().eliminado === true,
+  );
+  console.log(`Borrados: clientes eliminados = ${await borrar(eliminados.map((d) => d.ref))}`);
+
+  // 3. Aviso a los equipos: se limpian solos y bajan todo de nuevo.
+  const id = String(Date.now());
+  await db.collection('config').doc('reinicio').set({
+    id,
+    cuando: new Date().toISOString(),
+    respaldo: idCopia,
+    _mod: admin.firestore.FieldValue.serverTimestamp(),
+  });
+  console.log(`Reinicio marcado (${id}). Listo.`);
+}
+
+main().catch((e) => {
+  console.error('Error:', e.message);
+  process.exit(1);
+});

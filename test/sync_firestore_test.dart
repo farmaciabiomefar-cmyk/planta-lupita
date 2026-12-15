@@ -22,6 +22,7 @@ class _Equipo {
     guardar: () {},
     avisar: () {},
     alQuitarSemilla: (_) {},
+    alReiniciar: (_) => negocio = Negocio(),
     db: db,
   );
 
@@ -137,5 +138,59 @@ void main() {
     await nuevo.sync.detener();
     await b.sync.detener();
     await c3.sync.detener();
+  });
+
+  test('Reinicio de la planta: los equipos se limpian y no resucitan '
+      'los datos borrados', () async {
+    final db = FakeFirebaseFirestore();
+    final base = Negocio.inicial();
+    final d = base.usuarios.first.id;
+    final c = base.agregarCliente(d, nombre: 'Doña Lupe');
+    base.crearPedido(d, clienteId: c.id, pollos: 7);
+
+    // Equipo A sube todo y queda escuchando.
+    final a = _Equipo(db, base);
+    await a.sync.empezar();
+    await _esperar();
+    expect((await db.collection('pedidos').get()).docs, hasLength(1));
+
+    // Equipo B tiene una copia vieja con el pedido y nunca bajó marcas
+    // (el caso peligroso: subiría "lo que solo existe en este equipo").
+    final b = _Equipo(db, base)..pendientes.yaSincronizo = true;
+
+    // En la planta se borran los pedidos y se marca el reinicio.
+    for (final doc in (await db.collection('pedidos').get()).docs) {
+      await doc.reference.delete();
+    }
+    await db.collection('config').doc('reinicio').set({
+      'id': 'r1',
+      Sincronizador.campoMarca: FieldValue.serverTimestamp(),
+    });
+    await _esperar();
+
+    // A, que estaba abierto, se limpia solo y conserva clientes y usuarios.
+    await _esperar();
+    expect(a.negocio.pedidos, isEmpty);
+    expect(a.negocio.cliente(c.id)?.nombre, 'Doña Lupe');
+    expect(a.negocio.usuario(d), isNotNull);
+    expect(a.pendientes.reinicio, 'r1');
+
+    // B se abre después: se limpia antes de subir nada.
+    await b.sync.empezar();
+    await _esperar();
+    expect(b.negocio.pedidos, isEmpty);
+    expect(b.negocio.cliente(c.id)?.nombre, 'Doña Lupe');
+    expect(b.pendientes.reinicio, 'r1');
+    expect(
+      (await db.collection('pedidos').get()).docs,
+      isEmpty,
+      reason: 'ningún equipo vuelve a subir lo borrado',
+    );
+
+    // Lo nuevo después del reinicio sí se sincroniza normal.
+    b.hacer((n) => n.crearPedido(d, clienteId: c.id, pollos: 3));
+    await _esperar();
+    expect((await db.collection('pedidos').get()).docs, hasLength(1));
+    expect(a.negocio.pedidos.single.pollos, 3);
   });
 }

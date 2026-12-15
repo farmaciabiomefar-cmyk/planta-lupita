@@ -82,15 +82,7 @@ class AppStore extends ChangeNotifier {
     }
     final store = AppStore._(prefs, n)..avisoCarga = aviso;
     prefs.alCambiar = store.notifyListeners;
-    // Sesión recordada: solo si la persona sigue activa y con el mismo
-    // puesto con el que entró (si le cambiaron el puesto, entra de nuevo).
-    final sesion = (prefs.leer(_claveSesion) ?? '').split('|');
-    if (sesion.length == 2) {
-      final u = n.usuario(sesion[0]);
-      if (u != null && u.activo && u.rol.name == sesion[1]) {
-        store.actual = u;
-      }
-    }
+    store._restaurarSesion();
     try {
       final ps = prefs.leer(_clavePendientes);
       if (ps != null) {
@@ -164,7 +156,12 @@ class AppStore extends ChangeNotifier {
       negocio: () => negocio,
       pendientes: pendientes,
       guardar: _guardarLocal,
-      avisar: notifyListeners,
+      avisar: () {
+        // Tras un reinicio, en cuanto llegan los usuarios vuelve la sesión.
+        if (actual == null) _restaurarSesion();
+        notifyListeners();
+      },
+      alReiniciar: _alReiniciar,
       alQuitarSemilla: (id) {
         if (actual?.id == id) actual = null;
       },
@@ -277,6 +274,24 @@ class AppStore extends ChangeNotifier {
     notifyListeners();
     _guardarLocal();
     _sync?.enviar();
+  }
+
+  /// Sesión recordada: solo si la persona sigue activa y con el mismo
+  /// puesto con el que entró (si le cambiaron el puesto, entra de nuevo).
+  void _restaurarSesion() {
+    final sesion = (_prefs.leer(_claveSesion) ?? '').split('|');
+    if (sesion.length != 2) return;
+    final u = negocio.usuario(sesion[0]);
+    if (u != null && u.activo && u.rol.name == sesion[1]) actual = u;
+  }
+
+  /// La planta reinició sus datos: este equipo queda vacío y baja todo de
+  /// nuevo. La sesión guardada vuelve en cuanto llegan los usuarios.
+  void _alReiniciar(String id) {
+    negocio = Negocio();
+    actual = null;
+    _guardarLocal();
+    notifyListeners();
   }
 
   bool entrar(String usuarioId, String pin) {

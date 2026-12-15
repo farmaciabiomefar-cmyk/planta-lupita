@@ -23,6 +23,7 @@ class Sincronizador {
   Sincronizador({
     required Negocio Function() negocio,
     required this.pendientes,
+    this.alReiniciar,
     required void Function() guardar,
     required void Function() avisar,
     required void Function(String id) alQuitarSemilla,
@@ -35,6 +36,23 @@ class Sincronizador {
 
   final Negocio Function() _negocio;
   final Pendientes pendientes;
+
+  /// Se llama cuando la planta reinició sus datos (config/reinicio): el
+  /// equipo debe dejar sus datos locales vacíos para bajar todo de nuevo.
+  final void Function(String id)? alReiniciar;
+
+  /// Deja el equipo listo para bajar todo de nuevo tras un reinicio: sin
+  /// pendientes (eran datos que ya se borraron en la planta) ni marcas.
+  void _reiniciar(String id) {
+    pendientes
+      ..campos.clear()
+      ..marcas.clear()
+      ..yaSincronizo = true
+      ..reinicio = id;
+    alReiniciar?.call(id);
+    _guardar();
+  }
+
   final void Function() _guardar;
   final void Function() _avisar;
   final void Function(String id) _alQuitarSemilla;
@@ -134,6 +152,19 @@ class Sincronizador {
 
   Future<void> empezar() async {
     final db = _db = _dbInyectada ?? FirebaseFirestore.instance;
+    try {
+      // ¿La planta reinició sus datos? Se revisa ANTES de todo: si no, este
+      // equipo volvería a subir los datos viejos que tiene guardados.
+      final r = await db
+          .collection('config')
+          .doc('reinicio')
+          .get(const GetOptions(source: Source.server));
+      final rid = r.data()?['id'];
+      if (rid is String && rid != pendientes.reinicio) _reiniciar(rid);
+    } catch (e) {
+      _fallo(e);
+      return;
+    }
     final n = _negocio();
     try {
       // La primera vez en este equipo se baja todo una sola vez; después,
@@ -307,6 +338,21 @@ class Sincronizador {
       if (d.metadata.hasPendingWrites) continue; // es un cambio propio
       final crudo = d.data();
       if (crudo == null) continue;
+      if (col == 'config' && d.id == 'reinicio') {
+        // Reinicio de la planta mientras la app está abierta: se limpia el
+        // equipo y se vuelve a empezar (bajando todo de nuevo).
+        final id = crudo['id'];
+        if (id is String && id != pendientes.reinicio) {
+          for (final e in _escuchas) {
+            e.cancel();
+          }
+          _escuchas.clear();
+          _reiniciar(id);
+          unawaited(empezar());
+          return;
+        }
+        continue;
+      }
       final datos = _sinMarca(col, crudo, nuevas);
       final clave = '$col/${d.id}';
       final local = n.documento(clave);

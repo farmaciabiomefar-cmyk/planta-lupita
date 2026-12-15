@@ -1,0 +1,26 @@
+name: Reiniciar datos de la planta
+
+# Solo a mano: Actions → "Reiniciar datos de la planta" → Run workflow,
+# escribiendo BORRAR. Guarda una copia completa antes de borrar.
+on:
+  workflow_dispatch:
+    inputs:
+      confirmar:
+        description: "Escribe BORRAR para dejar la planta en cero (se guarda copia antes)"
+        required: true
+
+jobs:
+  reiniciar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Instalar firebase-admin
+        run: npm install --no-save --prefix tool/reinicio firebase-admin@12
+      - name: Copia y reinicio
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          CONFIRMAR: ${{ inputs.confirmar }}
+        run: node tool/reinicio/reiniciar.js
