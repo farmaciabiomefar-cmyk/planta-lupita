@@ -19,6 +19,11 @@ class Pendientes {
   /// (ver config/reinicio). Si el servidor tiene otro, el equipo se limpia.
   String? reinicio;
 
+  /// Cuándo fue ese reinicio. Pedidos, cobros y movimientos creados antes
+  /// son datos borrados que un celular con la app vieja podría volver a
+  /// subir: se ignoran.
+  DateTime? reinicioCuando;
+
   /// Por colección: hasta qué momento del servidor (milisegundos) ya se
   /// recibió todo. Así cada equipo baja solo lo que cambió desde entonces.
   final Map<String, int> marcas = {};
@@ -114,6 +119,8 @@ class Pendientes {
     'yaSincronizo': yaSincronizo,
     'marcas': marcas,
     if (reinicio != null) 'reinicio': reinicio,
+    if (reinicioCuando != null)
+      'reinicioCuando': reinicioCuando!.toUtc().toIso8601String(),
     if (_desde != null) 'desde': _desde,
     'campos': {for (final e in campos.entries) e.key: e.value.toList()},
   };
@@ -126,6 +133,7 @@ class Pendientes {
     });
     final r = j['reinicio'];
     if (r is String) p.reinicio = r;
+    p.reinicioCuando = DateTime.tryParse('${j['reinicioCuando'] ?? ''}');
     final desde = j['desde'];
     if (desde is num) p._desde = desde.toInt();
     final c = (j['campos'] as Map?) ?? const {};

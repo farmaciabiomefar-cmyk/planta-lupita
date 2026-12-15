@@ -212,7 +212,8 @@ void main() {
     final base = Negocio.inicial();
     final d = base.usuarios.first.id;
     final c = base.agregarCliente(d, nombre: 'Doña Lupe');
-    final viejo = base.crearPedido(d, clienteId: c.id, pollos: 7);
+    final viejo = base.crearPedido(d, clienteId: c.id, pollos: 7)
+      ..creado = DateTime.now().subtract(const Duration(days: 3));
     final a = _Equipo(db, base);
     await a.sync.empezar();
     await _esperar();
@@ -262,6 +263,14 @@ void main() {
       b.negocio.clientes.firstWhere((x) => x.id == c.id).nombre,
       'Doña Lupe',
     );
+
+    // Un celular con la app vieja vuelve a subir un pedido borrado: se ignora.
+    final reSubido = Map<String, dynamic>.from(viejo.toJson())
+      ..[Sincronizador.campoMarca] = FieldValue.serverTimestamp();
+    await db.collection('pedidos').doc(viejo.id).set(reSubido);
+    await _esperar();
+    expect(b.negocio.pedido(viejo.id), isNull);
+    expect(b.negocio.pedido(nuevo.id)?.pollos, 4);
 
     // Un celular nuevo (nunca conectado) no sube su usuario de ejemplo.
     final antes = (await db.collection('usuarios').get()).size;

@@ -44,6 +44,24 @@ class Sincronizador {
   /// Lo que un reinicio de la planta conserva.
   static const _seConservan = {'usuarios', 'clientes', 'config'};
 
+  /// Margen por si el reloj de un celular está un poco atrasado: lo creado
+  /// hasta 2 horas antes del reinicio se trata como nuevo (no se pierde).
+  static const _margenReloj = Duration(hours: 2);
+
+  /// Fecha de creación de un registro (pedidos y cobros tienen "creado";
+  /// el historial, "cuando").
+  static DateTime? _creadoDe(Map<String, Object?> doc) =>
+      DateTime.tryParse('${doc['creado'] ?? doc['cuando'] ?? ''}');
+
+  /// ¿Es un registro borrado en el reinicio que alguien volvió a subir (por
+  /// ejemplo, un celular que todavía tenía la app vieja)? Se ignora.
+  bool _borradoEnReinicio(String col, Map<String, Object?> doc) {
+    final cuando = pendientes.reinicioCuando;
+    if (cuando == null || _seConservan.contains(col)) return false;
+    final t = _creadoDe(doc);
+    return t == null || t.isBefore(cuando.subtract(_margenReloj));
+  }
+
   /// Deja el equipo listo para bajar todo de nuevo tras un reinicio: sin
   /// los datos viejos (ya se borraron en la planta) ni marcas.
   ///
@@ -67,10 +85,11 @@ class Sincronizador {
       final doc = viejo.documento(e.key);
       if (doc == null) continue;
       final coleccion = e.key.split('/').first;
-      final t = DateTime.tryParse(
-        (doc['creado'] ?? doc['cuando']) as String? ?? '',
-      );
-      final nuevoDespues = cuando != null && t != null && t.isAfter(cuando);
+      final t = _creadoDe(doc);
+      final nuevoDespues =
+          cuando != null &&
+          t != null &&
+          t.isAfter(cuando.subtract(_margenReloj));
       final seConserva =
           _seConservan.contains(coleccion) && doc['eliminado'] != true;
       if (nuevoDespues || seConserva) {
@@ -82,7 +101,8 @@ class Sincronizador {
       ..campos.clear()
       ..marcas.clear()
       ..yaSincronizo = true
-      ..reinicio = id;
+      ..reinicio = id
+      ..reinicioCuando = cuando;
     alReiniciar?.call(id);
     final nuevo = _negocio();
     // Primero lo que otros usan (clientes antes que pedidos y cobros).
@@ -247,7 +267,9 @@ class Sincronizador {
         final q = await (completa ? db.collection(col) : _consulta(db, col))
             .get(const GetOptions(source: Source.server));
         for (final d in q.docs) {
-          servidor['$col/${d.id}'] = _sinMarca(col, d.data(), nuevas);
+          final datos = _sinMarca(col, d.data(), nuevas);
+          if (_borradoEnReinicio(col, datos)) continue;
+          servidor['$col/${d.id}'] = datos;
         }
       }
 
@@ -419,6 +441,7 @@ class Sincronizador {
         continue;
       }
       final datos = _sinMarca(col, crudo, nuevas);
+      if (_borradoEnReinicio(col, datos)) continue;
       final clave = '$col/${d.id}';
       final local = n.documento(clave);
       final unido = pendientes.fusionar(clave, datos, local);
