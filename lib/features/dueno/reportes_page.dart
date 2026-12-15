@@ -163,12 +163,21 @@ class _ReportesPageState extends State<ReportesPage> {
               titulo: e.key,
               derecha: '${e.value} pollos',
             ),
-          const Titulo('Stock'),
+          Titulo(hasta == hoy() ? 'Stock' : 'Stock al ${fechaCorta(hasta)}'),
           Wrap(
             children: [
-              Dato('Vivos en el camal', '${n.stockVivoActual}'),
-              Dato('Cargados hoy', '${n.stockDelDia(hasta)}'),
-              Dato('Asignados hoy', '${n.asignadosDelDia(hasta)}'),
+              Dato(
+                hasta == hoy() ? 'Vivos en el camal' : 'Vivos al cerrar el día',
+                '${hasta == hoy() ? n.stockVivoActual : n.stockVivoAl(hasta)}',
+              ),
+              Dato(
+                hasta == hoy() ? 'Cargados hoy' : 'Cargados ese día',
+                '${n.stockDelDia(hasta)}',
+              ),
+              Dato(
+                hasta == hoy() ? 'Asignados hoy' : 'Asignados ese día',
+                '${n.asignadosDelDia(hasta)}',
+              ),
               Dato(
                 'Sobrantes en el camión',
                 '${n.sobrantesDe(hasta).disponibles}',
