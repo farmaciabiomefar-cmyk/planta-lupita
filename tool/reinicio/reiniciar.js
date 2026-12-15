@@ -85,6 +85,7 @@ async function main() {
   // entonces: si un celular guardó algo mientras se copiaba, eso se queda
   // (nada que no esté respaldado se pierde).
   const conservadosTodos = [];
+  const borradosRutas = new Set();
   async function borrar(lista) {
     let borrados = 0;
     let conservados = 0;
@@ -92,6 +93,7 @@ async function main() {
       try {
         await v.ref.delete({ lastUpdateTime: v.cuando });
         borrados++;
+        borradosRutas.add(v.ref.path);
       } catch (e) {
         conservados++;
         conservadosTodos.push(v.ref.path);
@@ -103,13 +105,11 @@ async function main() {
   for (const col of BORRAR_TODO) {
     let lista = versiones[col];
     if (col === 'pagos') {
-      // Los cobros de un pedido que se conservó se conservan con él (si no,
-      // el pedido aparecería como debido y se cobraría dos veces).
-      const pedidosConservados = new Set(
-        conservadosTodos.filter((r) => r.startsWith('pedidos/')).map((r) => r.slice(8)),
-      );
+      // Un cobro solo se borra si su pedido se borró. Si el pedido sigue
+      // (cambió o se creó durante la copia), el cobro se queda con él: si no,
+      // el pedido aparecería como debido y se cobraría dos veces.
       lista = lista.filter((v) => {
-        if (!pedidosConservados.has(v.datos.pedidoId)) return true;
+        if (borradosRutas.has(`pedidos/${v.datos.pedidoId}`)) return true;
         conservadosTodos.push(v.ref.path);
         return false;
       });
