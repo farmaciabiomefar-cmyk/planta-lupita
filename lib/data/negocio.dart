@@ -463,17 +463,23 @@ class Negocio {
     return t;
   }
 
+  /// Pollos faenados: son los mismos que el cargador sube al camión (se
+  /// pelan y se cargan). Así Administradora, Cargador y Distribuidor ven
+  /// siempre el mismo número, sin registrarlo dos veces.
+  int faenados({String? fecha, String? hasta}) =>
+      totalMovimientos(TipoMovimiento.carga, fecha: fecha, hasta: hasta);
+
   /// Pollos vivos que quedan en el camal (todo el historial).
   int get stockVivoActual => stockVivo(
     ingresados: totalMovimientos(TipoMovimiento.ingresoVivo),
-    faenados: totalMovimientos(TipoMovimiento.faenamiento),
+    faenados: faenados(),
     bajas: totalMovimientos(TipoMovimiento.baja),
   );
 
   /// Pollos vivos que quedaban en el camal al terminar el día [fecha].
   int stockVivoAl(String fecha) => stockVivo(
     ingresados: totalMovimientos(TipoMovimiento.ingresoVivo, hasta: fecha),
-    faenados: totalMovimientos(TipoMovimiento.faenamiento, hasta: fecha),
+    faenados: faenados(hasta: fecha),
     bajas: totalMovimientos(TipoMovimiento.baja, hasta: fecha),
   );
 
@@ -523,16 +529,6 @@ class Negocio {
           final f = a.fecha.compareTo(b.fecha);
           return f != 0 ? f : a.numero.compareTo(b.numero);
         });
-
-  /// Pollos cargados al camión (todas las fechas) que no tienen su
-  /// faenamiento registrado. Si es mayor que cero, el stock vivo del camal
-  /// está inflado: falta registrar faenamiento.
-  int get cargadosSinFaenar {
-    final d =
-        totalMovimientos(TipoMovimiento.carga) -
-        totalMovimientos(TipoMovimiento.faenamiento);
-    return d > 0 ? d : 0;
-  }
 
   /// Un cliente (no eliminado) con nombre igual o muy parecido a [nombre],
   /// para avisar antes de crear uno repetido ("ARMENDI" y "armendi
@@ -1151,14 +1147,17 @@ class Negocio {
           final prov = proveedor(m.proveedorId)?.nombre ?? 'Sin proveedor';
           r.ingresadosPorProveedor[prov] =
               (r.ingresadosPorProveedor[prov] ?? 0) + m.cantidad;
-        case TipoMovimiento.faenamiento:
+        case TipoMovimiento.carga:
+          // Lo cargado al camión es lo faenado.
           r.faenados += m.cantidad;
         case TipoMovimiento.baja:
           r.bajas += m.cantidad;
           final motivo = m.detalle.isEmpty ? 'Sin motivo' : m.detalle;
           r.bajasPorMotivo[motivo] =
               (r.bajasPorMotivo[motivo] ?? 0) + m.cantidad;
-        case TipoMovimiento.carga:
+        // Registros viejos de faenamiento aparte ya no cuentan: se contarían
+        // dos veces con la carga.
+        case TipoMovimiento.faenamiento:
         case TipoMovimiento.sobrante:
           break;
       }

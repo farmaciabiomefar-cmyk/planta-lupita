@@ -61,7 +61,7 @@ const _ayudas = {
   'Entregas': 'Entregas pendientes: entregar y cobrar',
   'Venta en ruta': 'Vender a alguien que no hizo pedido',
   'Resumen de entregas': 'Cuánto se entregó y cobró hoy',
-  'Pollos vivos y faenamiento': 'Pollos que llegan, se mueren y se pelan',
+  'Pollos vivos y faenamiento': 'Pollos que llegan, se mueren y se faenan',
   'Carga al camión': 'Anotar cuántos pollos suben al camión',
   'Sobrantes': 'Pollos que sobraron: vender o refrigerar',
   'Cobranza': 'Quién debe y avisarles por WhatsApp',

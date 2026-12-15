@@ -140,8 +140,7 @@ Revision simularDia() {
     detalle: 'asfixia',
     fecha: f,
   );
-  n.registrarMovimiento(adm.id, TipoMovimiento.faenamiento, 100, fecha: f);
-  r.ver('Stock vivo 120 - 100 - 4', n.stockVivoActual, 16);
+  r.ver('Vivos antes de cargar: 120 - 4', n.stockVivoActual, 116);
   final rend = n.rendimiento(desde: f, hasta: f);
   r.ver('Rendimiento: ingresados', rend.ingresados, 120);
   r.ver('Rendimiento: % bajas', rend.porcentajeBajas, 3.33);
@@ -180,6 +179,13 @@ Revision simularDia() {
   n.registrarMovimiento(carg.id, TipoMovimiento.carga, 26, fecha: f);
   r.ver('Stock del día', n.stockDelDia(f), 26);
   r.ver('Sobran 26 - 22', n.diferenciaDelDia(f), 4);
+  r.ver('Faenados = cargados', n.faenados(fecha: f), 26);
+  r.ver('Vivos: 120 - 26 faenados - 4', n.stockVivoActual, 90);
+  r.ver(
+    'Rendimiento: faenados',
+    n.rendimiento(desde: f, hasta: f).faenados,
+    26,
+  );
 
   // --------------------------------------------- 5. Reparto (Distribuidor)
   n.repartir(

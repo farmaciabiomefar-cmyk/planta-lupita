@@ -59,7 +59,7 @@ const ayudaReparto = [
 const ayudaPollosVivos = [
   'Cuando llegan pollos vivos toca "Ingreso de pollos vivos".',
   'Si se murieron o se descartan, toca "Muertos o descartados".',
-  'Cuando se pelan (faenan) toca "Faenamiento del día".',
+  'Los faenados son los que el Cargador sube al camión: se cuentan solos.',
   'Escribe la cantidad y toca "Registrar". Arriba ves cuántos quedan.',
 ];
 

@@ -30,7 +30,6 @@ class PanelPage extends StatelessWidget {
           children: [
             selector,
             const AvisoPedidosViejos(),
-            const AvisoFaenamiento(),
             const Titulo('Pollos'),
             Wrap(
               children: [
