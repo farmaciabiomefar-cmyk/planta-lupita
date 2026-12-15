@@ -38,6 +38,29 @@ jobs:
       - run: flutter analyze
       - run: flutter test
 
+  # Fotos de todas las pantallas y ventanas, como en un celular Android,
+  # para revisarlas a la vista (Actions → artefacto "capturas").
+  capturas:
+    name: Fotos de pantallas
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generar carpetas de plataformas que falten
+        run: bash tool/preparar_plataformas.sh
+      - run: flutter pub get
+      - run: CAPTURAS=1 flutter test test/capturas_test.dart
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas
+          path: capturas/
+          retention-days: 14
+
   # Por ahora la planta usa solo la app web: Android y Windows se compilan
   # solo a pedido (Actions → Compilar y probar → Run workflow).
   android:
