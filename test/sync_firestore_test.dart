@@ -215,6 +215,10 @@ void main() {
     final c2 = base.agregarCliente(d, nombre: 'Cliente que se da de baja');
     final viejo = base.crearPedido(d, clienteId: c.id, pollos: 7)
       ..creado = DateTime.now().subtract(const Duration(days: 3));
+    // Un pedido viejo que se corrigió mientras se hacía la copia: el
+    // reinicio lo conserva a propósito y se sigue viendo.
+    final guardado = base.crearPedido(d, clienteId: c.id, pollos: 2)
+      ..creado = DateTime.now().subtract(const Duration(days: 3));
     final a = _Equipo(db, base);
     await a.sync.empezar();
     await _esperar();
@@ -239,12 +243,13 @@ void main() {
 
     // Reinicio en la planta.
     for (final doc in (await db.collection('pedidos').get()).docs) {
-      await doc.reference.delete();
+      if (doc.id != guardado.id) await doc.reference.delete();
     }
     final cuando = DateTime.now();
     await db.collection('config').doc('reinicio').set({
       'id': 'r2',
       'cuando': cuando.toUtc().toIso8601String(),
+      'conservados': ['pedidos/${guardado.id}'],
       Sincronizador.campoMarca: FieldValue.serverTimestamp(),
     });
     await Future<void>.delayed(const Duration(milliseconds: 20));
@@ -259,7 +264,8 @@ void main() {
     expect(b.negocio.pedido(viejo.id), isNull);
     expect(b.negocio.pedido(nuevo.id)?.pollos, 4);
     final enPlanta = (await db.collection('pedidos').get()).docs;
-    expect(enPlanta.map((x) => x.id), [nuevo.id]);
+    expect(enPlanta.map((x) => x.id).toSet(), {nuevo.id, guardado.id});
+    expect(b.negocio.pedido(guardado.id)?.pollos, 2);
     final cl = (await db.collection('clientes').doc(c.id).get()).data()!;
     expect(cl['telefono'], '0991234567');
     final baja = (await db.collection('clientes').doc(c2.id).get()).data()!;

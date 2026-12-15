@@ -55,9 +55,10 @@ class Sincronizador {
 
   /// ¿Es un registro borrado en el reinicio que alguien volvió a subir (por
   /// ejemplo, un celular que todavía tenía la app vieja)? Se ignora.
-  bool _borradoEnReinicio(String col, Map<String, Object?> doc) {
+  bool _borradoEnReinicio(String col, String id, Map<String, Object?> doc) {
     final cuando = pendientes.reinicioCuando;
     if (cuando == null || _seConservan.contains(col)) return false;
+    if (pendientes.reinicioConservados.contains('$col/$id')) return false;
     final t = _creadoDe(doc);
     return t == null || t.isBefore(cuando.subtract(_margenReloj));
   }
@@ -72,7 +73,7 @@ class Sincronizador {
   ///   como un teléfono de cliente corregido sin señal.
   /// Se rescata en los datos nuevos con sus mismos campos pendientes y se
   /// envía en cuanto haya señal.
-  void _reiniciar(String id, DateTime? cuando) {
+  void _reiniciar(String id, DateTime? cuando, [List<Object?>? conservados]) {
     final viejo = _negocio();
     final rescatar = <String, Map<String, Object?>>{};
     final campos = <String, Set<String>>{};
@@ -113,6 +114,9 @@ class Sincronizador {
       ..yaSincronizo = true
       ..reinicio = id
       ..reinicioCuando = cuando;
+    pendientes.reinicioConservados
+      ..clear()
+      ..addAll(conservados?.whereType<String>() ?? const <String>[]);
     alReiniciar?.call(id);
     final nuevo = _negocio();
     // Primero lo que otros usan (clientes antes que pedidos y cobros).
@@ -254,7 +258,11 @@ class Sincronizador {
           .get(const GetOptions(source: Source.server));
       final rid = r.data()?['id'];
       if (rid is String && rid != pendientes.reinicio) {
-        _reiniciar(rid, DateTime.tryParse('${r.data()?['cuando'] ?? ''}'));
+        _reiniciar(
+          rid,
+          DateTime.tryParse('${r.data()?['cuando'] ?? ''}'),
+          r.data()?['conservados'] as List<Object?>?,
+        );
       }
     } catch (e) {
       _fallo(e);
@@ -278,7 +286,7 @@ class Sincronizador {
             .get(const GetOptions(source: Source.server));
         for (final d in q.docs) {
           final datos = _sinMarca(col, d.data(), nuevas);
-          if (_borradoEnReinicio(col, datos)) continue;
+          if (_borradoEnReinicio(col, d.id, datos)) continue;
           servidor['$col/${d.id}'] = datos;
         }
       }
@@ -448,14 +456,18 @@ class Sincronizador {
           _escuchas.clear();
           // Si la bajada que sigue falla, que se reintente sola.
           listo = false;
-          _reiniciar(id, DateTime.tryParse('${crudo['cuando'] ?? ''}'));
+          _reiniciar(
+            id,
+            DateTime.tryParse('${crudo['cuando'] ?? ''}'),
+            crudo['conservados'] as List<Object?>?,
+          );
           unawaited(empezar());
           return;
         }
         continue;
       }
       final datos = _sinMarca(col, crudo, nuevas);
-      if (_borradoEnReinicio(col, datos)) continue;
+      if (_borradoEnReinicio(col, d.id, datos)) continue;
       final clave = '$col/${d.id}';
       final local = n.documento(clave);
       final unido = pendientes.fusionar(clave, datos, local);

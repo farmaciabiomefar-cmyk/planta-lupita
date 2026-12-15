@@ -84,6 +84,7 @@ async function main() {
   // 2. Borrado. Solo se borra lo que está en la copia y SIN cambios desde
   // entonces: si un celular guardó algo mientras se copiaba, eso se queda
   // (nada que no esté respaldado se pierde).
+  const conservadosTodos = [];
   async function borrar(lista) {
     let borrados = 0;
     let conservados = 0;
@@ -93,6 +94,7 @@ async function main() {
         borrados++;
       } catch (e) {
         conservados++;
+        conservadosTodos.push(v.ref.path);
         console.log(`Se conserva ${v.ref.path}: cambió después de la copia`);
       }
     }
@@ -104,12 +106,25 @@ async function main() {
   const eliminados = versiones.clientes.filter((v) => v.datos.eliminado === true);
   console.log(`Borrados: clientes eliminados = ${await borrar(eliminados)}`);
 
+  // Lo conservado se agrega a la copia (con su versión nueva) y se avisa a
+  // los equipos para que lo sigan mostrando.
+  if (conservadosTodos.length) {
+    const extra = {};
+    for (const ruta of conservadosTodos) extra[ruta] = (await db.doc(ruta).get()).data();
+    await db.collection('respaldos').doc(`${idCopia}_conservados`).set({
+      creado: new Date().toISOString(),
+      datos: JSON.stringify(extra, (k, v) =>
+        v && typeof v.toDate === 'function' ? v.toDate().toISOString() : v),
+    });
+  }
+
   // 3. Aviso a los equipos: se limpian solos y bajan todo de nuevo.
   const id = String(Date.now());
   await db.collection('config').doc('reinicio').set({
     id,
     cuando: new Date().toISOString(),
     respaldo: idCopia,
+    conservados: conservadosTodos,
     _mod: admin.firestore.FieldValue.serverTimestamp(),
   });
   console.log(`Reinicio marcado (${id}). Listo.`);
