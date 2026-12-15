@@ -8,7 +8,7 @@ import '../../app/widgets.dart';
 import '../../data/modelos.dart';
 import 'entrega_page.dart';
 
-enum _Periodo { hoy, ayer, semana, mes }
+enum _Periodo { hoy, ayer, semana, mes, dia }
 
 extension on _Periodo {
   String get nombre => switch (this) {
@@ -16,6 +16,7 @@ extension on _Periodo {
     _Periodo.ayer => 'Ayer',
     _Periodo.semana => '7 días',
     _Periodo.mes => 'Este mes',
+    _Periodo.dia => 'Elegir día',
   };
 }
 
@@ -31,6 +32,25 @@ class ResumenDiaPage extends StatefulWidget {
 class _ResumenDiaPageState extends State<ResumenDiaPage> {
   var _periodo = _Periodo.hoy;
   String? _repartidor; // null = todos
+  DateTime _dia = DateTime.now(); // el día elegido en el calendario
+
+  Future<void> _elegirDia() async {
+    final ahora = DateTime.now();
+    final d = await showDatePicker(
+      context: context,
+      initialDate: _dia,
+      firstDate: DateTime(ahora.year - 2),
+      lastDate: ahora.add(const Duration(days: 7)),
+      helpText: 'Elige el día',
+      cancelText: 'Cancelar',
+      confirmText: 'Ver ese día',
+    );
+    if (d == null || !mounted) return;
+    setState(() {
+      _dia = d;
+      _periodo = _Periodo.dia;
+    });
+  }
 
   (String, String) _rango() {
     final ahora = DateTime.now();
@@ -43,7 +63,27 @@ class _ResumenDiaPageState extends State<ResumenDiaPage> {
       ),
       _Periodo.semana => (fechaDe(ahora.subtract(const Duration(days: 6))), h),
       _Periodo.mes => (fechaDe(DateTime(ahora.year, ahora.month)), h),
+      _Periodo.dia => (fechaDe(_dia), fechaDe(_dia)),
     };
+  }
+
+  /// Las entregas agrupadas por día, del más nuevo al más viejo; dentro
+  /// de cada día, por hora.
+  List<(String, List<Pedido>)> _porDia(List<Pedido> pedidos) {
+    String diaDe(Pedido p) => p.entregado && p.entregadoEn != null
+        ? fechaDe(p.entregadoEn!)
+        : p.fecha;
+    DateTime cuando(Pedido p) =>
+        p.entregadoEn ?? p.creado ?? DateTime.parse(p.fecha);
+    final grupos = <String, List<Pedido>>{};
+    for (final p in pedidos) {
+      grupos.putIfAbsent(diaDe(p), () => []).add(p);
+    }
+    final dias = grupos.keys.toList()..sort((a, b) => b.compareTo(a));
+    return [
+      for (final d in dias)
+        (d, grupos[d]!..sort((a, b) => cuando(b).compareTo(cuando(a)))),
+    ];
   }
 
   @override
@@ -108,9 +148,18 @@ class _ResumenDiaPageState extends State<ResumenDiaPage> {
             children: [
               for (final p in _Periodo.values)
                 ChoiceChip(
-                  label: Text(p.nombre),
+                  avatar: p == _Periodo.dia
+                      ? const Icon(Icons.calendar_month, size: 20)
+                      : null,
+                  label: Text(
+                    p == _Periodo.dia && _periodo == _Periodo.dia
+                        ? fechaCorta(fechaDe(_dia))
+                        : p.nombre,
+                  ),
                   selected: _periodo == p,
-                  onSelected: (_) => setState(() => _periodo = p),
+                  onSelected: (_) => p == _Periodo.dia
+                      ? _elegirDia()
+                      : setState(() => _periodo = p),
                 ),
             ],
           ),
@@ -204,31 +253,56 @@ class _ResumenDiaPageState extends State<ResumenDiaPage> {
           ],
           Titulo('Entregas (${pedidos.length})'),
           if (pedidos.isEmpty) const Vacio('No hay entregas en este periodo'),
-          for (final p in pedidos)
-            Builder(
-              builder: (context) {
-                final (color, icono) = colorDePedido(p, n.estadoDe(p));
-                return Fila(
-                  icono: icono,
-                  color: color,
-                  titulo: n.nombreCliente(p.clienteId),
-                  detalle: [
-                    '#${n.numeroDe(p)}',
-                    '${p.pollos} pollos',
-                    if (p.librasPollo > 0) lb(p.librasPollo),
-                    'pagado ${dinero(n.pagadoDe(p))}',
-                    if (quien == null) n.nombreUsuario(p.repartidorId),
-                    p.entregado ? n.estadoDe(p).nombre : 'Sin entregar',
-                  ].join(' · '),
-                  derecha: dinero(p.valor),
-                  derechaAbajo: n.saldoDe(p) > 0
-                      ? 'Debe ${dinero(n.saldoDe(p))}'
-                      : null,
-                  colorDerechaAbajo: rojo,
-                  onTap: puedeAbrir ? () => _abrir(p) : null,
-                );
-              },
+          // Agrupadas por día (el de la entrega, o el del pedido si falta
+          // entregar), con la hora de cada una.
+          for (final g in _porDia(pedidos)) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 10, bottom: 4),
+              child: Row(
+                children: [
+                  const Icon(Icons.event, color: Color(0xFF6A1B9A)),
+                  const SizedBox(width: 6),
+                  Text(
+                    diaConNombre(g.$1),
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF6A1B9A),
+                    ),
+                  ),
+                ],
+              ),
             ),
+            for (final p in g.$2)
+              Builder(
+                builder: (context) {
+                  final (color, icono) = colorDePedido(p, n.estadoDe(p));
+                  return Fila(
+                    icono: icono,
+                    color: color,
+                    titulo: n.nombreCliente(p.clienteId),
+                    detalle: [
+                      p.entregado && p.entregadoEn != null
+                          ? 'Entregado ${hora(p.entregadoEn!)}'
+                          : 'Pedido del ${fechaCorta(p.fecha)}'
+                                '${p.creado == null ? '' : ' · anotado ${hora(p.creado!)}'}',
+                      '#${n.numeroDe(p)}',
+                      '${p.pollos} pollos',
+                      if (p.librasPollo > 0) lb(p.librasPollo),
+                      'pagado ${dinero(n.pagadoDe(p))}',
+                      if (quien == null) n.nombreUsuario(p.repartidorId),
+                      p.entregado ? n.estadoDe(p).nombre : 'Sin entregar',
+                    ].join(' · '),
+                    derecha: dinero(p.valor),
+                    derechaAbajo: n.saldoDe(p) > 0
+                        ? 'Debe ${dinero(n.saldoDe(p))}'
+                        : null,
+                    colorDerechaAbajo: rojo,
+                    onTap: puedeAbrir ? () => _abrir(p) : null,
+                  );
+                },
+              ),
+          ],
         ],
       ),
     );

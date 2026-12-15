@@ -246,7 +246,20 @@ class _PedidosPageState extends State<PedidosPage> {
     }
     var origen = OrigenPedido.whatsapp;
     final pollos = TextEditingController();
+    final peso = TextEditingController();
     final menudencia = TextEditingController();
+    final repartidores = store.negocio.repartidores;
+    // Repartidor: se sugiere según la zona del cliente, pero se puede
+    // cambiar o dejar sin asignar.
+    String? repartidorId;
+    var repartidorElegido = false;
+    String? sugeridoPara(String? idCliente) {
+      final cl = store.negocio.cliente(idCliente);
+      if (cl == null) return null;
+      return repartidores.where((u) => u.zona == cl.zona).firstOrNull?.id;
+    }
+
+    repartidorId = sugeridoPara(clienteId);
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => StatefulBuilder(
@@ -304,20 +317,49 @@ class _PedidosPageState extends State<PedidosPage> {
                         child: Text('${cl.nombre} · ${cl.zona.nombre}'),
                       ),
                   ],
-                  onChanged: (v) => set(() => clienteId = v),
+                  onChanged: (v) => set(() {
+                    clienteId = v;
+                    if (!repartidorElegido) repartidorId = sugeridoPara(v);
+                  }),
                 ),
-                const SizedBox(height: 8),
                 CampoNumero(
                   controller: pollos,
                   etiqueta: 'Pollos',
                   decimal: false,
                   autofocus: true,
                 ),
-                const SizedBox(height: 8),
+                CampoNumero(
+                  controller: peso,
+                  etiqueta: 'Peso del pollo (si ya se pesó)',
+                  sufijo: 'lb',
+                ),
                 CampoNumero(
                   controller: menudencia,
                   etiqueta: 'Menudencia (si la pide)',
                   sufijo: 'lb',
+                ),
+                DropdownButtonFormField<String?>(
+                  initialValue: repartidorId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Repartidor',
+                    prefixIcon: Icon(Icons.local_shipping),
+                  ),
+                  items: [
+                    const DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text('Sin asignar todavía'),
+                    ),
+                    for (final u in repartidores)
+                      DropdownMenuItem<String?>(
+                        value: u.id,
+                        child: Text(u.nombre),
+                      ),
+                  ],
+                  onChanged: (v) => set(() {
+                    repartidorId = v;
+                    repartidorElegido = true;
+                  }),
                 ),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<OrigenPedido>(
@@ -370,20 +412,32 @@ class _PedidosPageState extends State<PedidosPage> {
       aviso(context, '${cliente.nombre} fue eliminado; elige otro cliente');
       return;
     }
-    // Repartidor sugerido según la zona del cliente.
-    final sugerido = store.negocio.repartidores
-        .where((u) => u.zona == cliente.zona)
-        .firstOrNull;
-    store.hacer(
-      (n) => n.crearPedido(
+    final libras = leerOpcional(peso.text);
+    if (libras == null) {
+      aviso(context, 'Revisa el peso: el número está mal escrito');
+      return;
+    }
+    store.hacer((n) {
+      final p = n.crearPedido(
         store.uid,
         clienteId: clienteId!,
         pollos: q,
         origen: origen,
         librasMenudencia: men,
-        repartidorId: sugerido?.id,
+        repartidorId: repartidorId,
         fecha: _fecha,
-      ),
-    );
+      );
+      // Si ya se pesó, queda pesado y con su valor desde ahora.
+      if (libras > 0) {
+        n.repartir(
+          store.uid,
+          p,
+          pollos: q,
+          librasPollo: libras,
+          librasMenudencia: men,
+          repartidorId: repartidorId,
+        );
+      }
+    });
   }
 }
