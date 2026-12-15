@@ -51,7 +51,18 @@ class _EntregasPageState extends State<EntregasPage> {
     final porCobrar = lista
         .where((p) => p.entregado && n.saldoDe(p) > 0)
         .length;
-    final listas = lista.where((p) => p.entregado && n.saldoDe(p) <= 0).length;
+    // Las entregadas y pagadas no se muestran en la lista (ya no hay nada
+    // que hacer con ellas), pero se cuentan las de hoy.
+    final listas = n.vigentes
+        .where(
+          (p) =>
+              mio(p) &&
+              p.entregado &&
+              n.saldoDe(p) <= 0 &&
+              p.entregadoEn != null &&
+              fechaDe(p.entregadoEn!) == hoy(),
+        )
+        .length;
     return Scaffold(
       appBar: AppBar(
         title: Text(esRepartidor ? 'Mis entregas' : 'Entregas'),
@@ -96,7 +107,7 @@ class _EntregasPageState extends State<EntregasPage> {
               Contador(
                 icono: Icons.check_circle,
                 numero: '$listas',
-                texto: 'listas',
+                texto: 'listas hoy',
                 color: verde,
               ),
             ]),

@@ -200,17 +200,21 @@ class _AvisoActualizacionState extends State<AvisoActualizacion> {
           ),
         ),
     ];
-    if (avisos.isEmpty) return widget.child;
+    // La forma del árbol es siempre la misma, haya aviso o no: si cambiara,
+    // la app se rearmaría y se cerrarían las pantallas abiertas (y se
+    // perdería lo que estaban escribiendo) cada vez que el aviso aparece o
+    // se va.
     return Column(
       children: [
         SafeArea(
           bottom: false,
+          top: avisos.isNotEmpty,
           child: Column(mainAxisSize: MainAxisSize.min, children: avisos),
         ),
         Expanded(
           child: MediaQuery.removePadding(
             context: context,
-            removeTop: true,
+            removeTop: avisos.isNotEmpty,
             child: widget.child,
           ),
         ),
