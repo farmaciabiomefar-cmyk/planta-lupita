@@ -119,27 +119,42 @@ async function main() {
   const eliminados = versiones.clientes.filter((v) => v.datos.eliminado === true);
   console.log(`Borrados: clientes eliminados = ${await borrar(eliminados)}`);
 
-  // Lo conservado se agrega a la copia (con su versión nueva) y se avisa a
-  // los equipos para que lo sigan mostrando.
-  if (conservadosTodos.length) {
-    const extra = {};
-    for (const ruta of conservadosTodos) extra[ruta] = (await db.doc(ruta).get()).data();
-    await db.collection('respaldos').doc(`${idCopia}_conservados`).set({
-      creado: new Date().toISOString(),
-      datos: JSON.stringify(extra, (k, v) =>
-        v && typeof v.toDate === 'function' ? v.toDate().toISOString() : v),
-    });
+  // Lo conservado se agrega a la copia (con su versión nueva), un documento
+  // por registro, y se avisa a los equipos para que lo sigan mostrando. Si
+  // esto falla, igual se publica el aviso de reinicio (paso 3).
+  for (const ruta of conservadosTodos) {
+    try {
+      const datos = (await db.doc(ruta).get()).data() || {};
+      await db.collection('respaldos').doc(`${idCopia}_conservado_${ruta.replace('/', '_')}`).set({
+        creado: new Date().toISOString(),
+        ruta,
+        datos: JSON.stringify(datos, (k, v) =>
+          v && typeof v.toDate === 'function' ? v.toDate().toISOString() : v),
+      });
+    } catch (e) {
+      console.log(`No se pudo copiar ${ruta} (sigue en la planta): ${e.message}`);
+    }
   }
 
   // 3. Aviso a los equipos: se limpian solos y bajan todo de nuevo.
+  // Se reintenta: sin este aviso, un celular viejo volvería a subir lo borrado.
   const id = String(Date.now());
-  await db.collection('config').doc('reinicio').set({
-    id,
-    cuando: new Date().toISOString(),
-    respaldo: idCopia,
-    conservados: conservadosTodos,
-    _mod: admin.firestore.FieldValue.serverTimestamp(),
-  });
+  for (let intento = 1; ; intento++) {
+    try {
+      await db.collection('config').doc('reinicio').set({
+        id,
+        cuando: new Date().toISOString(),
+        respaldo: idCopia,
+        conservados: conservadosTodos,
+        _mod: admin.firestore.FieldValue.serverTimestamp(),
+      });
+      break;
+    } catch (e) {
+      console.log(`Aviso de reinicio, intento ${intento} falló: ${e.message}`);
+      if (intento >= 10) throw e;
+      await new Promise((r) => setTimeout(r, 3000 * intento));
+    }
+  }
   console.log(`Reinicio marcado (${id}). Listo.`);
 }
 
