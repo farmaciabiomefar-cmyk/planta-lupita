@@ -103,7 +103,9 @@ class Sincronizador {
           conectado &&
           _seConservan.contains(coleccion) &&
           (doc['eliminado'] != true || bajaPendiente);
-      if (nuevoDespues || seConserva) {
+      // Lo que el reinicio dejó a propósito también recibe sus cambios.
+      final conservadoAdrede = (conservados ?? const []).contains(e.key);
+      if (nuevoDespues || seConserva || conservadoAdrede) {
         rescatar[e.key] = doc;
         campos[e.key] = {...e.value};
       }

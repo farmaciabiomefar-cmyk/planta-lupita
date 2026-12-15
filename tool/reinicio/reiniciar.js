@@ -101,7 +101,20 @@ async function main() {
     return `${borrados} (conservados por cambios recientes: ${conservados})`;
   }
   for (const col of BORRAR_TODO) {
-    console.log(`Borrados: ${col} = ${await borrar(versiones[col])}`);
+    let lista = versiones[col];
+    if (col === 'pagos') {
+      // Los cobros de un pedido que se conservó se conservan con él (si no,
+      // el pedido aparecería como debido y se cobraría dos veces).
+      const pedidosConservados = new Set(
+        conservadosTodos.filter((r) => r.startsWith('pedidos/')).map((r) => r.slice(8)),
+      );
+      lista = lista.filter((v) => {
+        if (!pedidosConservados.has(v.datos.pedidoId)) return true;
+        conservadosTodos.push(v.ref.path);
+        return false;
+      });
+    }
+    console.log(`Borrados: ${col} = ${await borrar(lista)}`);
   }
   const eliminados = versiones.clientes.filter((v) => v.datos.eliminado === true);
   console.log(`Borrados: clientes eliminados = ${await borrar(eliminados)}`);
