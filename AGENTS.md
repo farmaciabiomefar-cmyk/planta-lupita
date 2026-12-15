@@ -39,7 +39,7 @@ test/
 dueno, administradora, cargador, distribuidor, repartidor (puede haber más de uno; zona Guayzimi o fuera). Cada rol ve solo sus pantallas. Los clientes no usan la app: piden desde el link web.
 
 ## Reglas de negocio (obligatorias)
-- Precio por libra según zona del cliente: pollo $1.50 en Guayzimi, $1.55 fuera de Guayzimi; menudencias $1.50 en ambas. Los precios se editan en Ajustes (solo dueño) y cada pedido guarda el precio usado.
+- Precio por libra según zona del cliente (se editan en Precios, solo dueño; cada pedido guarda el precio usado). Desde el 14/12/2026 el pollo está a $1.55 en Guayzimi y fuera; menudencia $1.50. La app sigue permitiendo un precio distinto por zona.
 - Valor = libras de pollo × precio pollo de su zona + libras de menudencia × precio menudencia. Redondear a centavos.
 - Vuelto = monto entregado − valor a cobrar.
 - Estados de cobro: pagado, abono (guarda monto y saldo), pendiente. Formas de pago: efectivo o transferencia (foto opcional del comprobante).
